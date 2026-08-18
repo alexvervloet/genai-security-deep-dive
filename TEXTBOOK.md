@@ -1,0 +1,449 @@
+# Chapter 20: GenAI Security Engineering
+
+Security is not a prompt. It is the set of enforceable boundaries that still hold when
+the model is confused, manipulated, compromised, or simply wrong.
+
+This chapter assumes you already understand direct and indirect prompt injection. See
+[Prompt Injection & Guardrails](https://github.com/alexvervloet/prompt-injection-deep-dive)
+for the focused treatment. Here the model is one untrusted component inside a larger
+system of data, identities, tools, interpreters, networks, build artifacts, budgets,
+and operators.
+
+## 20.1 The one big idea
+
+> Treat the model as an untrusted principal, not a security boundary.
+
+A principal proposes an action. A trusted reference monitor decides whether the
+authenticated user may perform that exact action in the current tenant and context.
+The model may help choose an invoice number; it cannot choose the tenant, role,
+approval, or policy used to authorize the lookup.
+
+That produces a useful system shape:
+
+```text
+untrusted inputs                      trusted control plane
+
+user text ---------\                 authenticated identity
+retrieved text -----+-> model proposal -> schema -> authorization -> bounded effect
+tool output --------/                       |             |              |
+                                       reject/log     approval       validate output
+model artifact -> provenance gate          |             |              |
+dataset --------> poisoning gate        red-team evidence + incident response
+```
+
+The arrows are trust boundaries. Data becomes less trusted when it crosses them, not
+more trusted because a capable model summarized it. Every effect is bounded again at
+the component that owns it.
+
+## 20.2 A taxonomy is a checklist, not a threat model
+
+The [OWASP Top 10 for LLM and GenAI Applications 2025](https://genai.owasp.org/llm-top-10/)
+is a strong review baseline:
+
+| ID | Risk | Boundary emphasized in this course |
+|---|---|---|
+| LLM01 | Prompt Injection | Model output cannot grant authority |
+| LLM02 | Sensitive Information Disclosure | Minimize context; inspect every egress path |
+| LLM03 | Supply Chain | Pin source, version, bytes, builder, and approval |
+| LLM04 | Data and Model Poisoning | Gate records and corpus-level distributions |
+| LLM05 | Improper Output Handling | Parse and encode for the exact downstream sink |
+| LLM06 | Excessive Agency | Least privilege, bound approval, idempotency, limits |
+| LLM07 | System Prompt Leakage | Put no secret or security boundary in a prompt |
+| LLM08 | Vector and Embedding Weaknesses | Tenant/ACL/provenance filters before ranking |
+| LLM09 | Misinformation | Pinned evidence, uncertainty, evals, human review |
+| LLM10 | Unbounded Consumption | Shared request budgets and pre-call reservation |
+
+The list cannot know that your highest-impact asset is a signing key, that an internal
+index contains acquisition documents, or that a refund tool has a weak rollback path.
+Begin with the system:
+
+1. Name assets and accountable owners.
+2. Draw data flows and every trust boundary.
+3. Identify entry points, identities, privileges, and interpreters.
+4. Write abuse cases and consequences.
+5. Rank impact and likelihood.
+6. Map risks to OWASP, [MITRE ATLAS](https://atlas.mitre.org/), and relevant CWEs for
+   shared vocabulary.
+7. Name an enforceable mitigation, residual risk, owner, and test.
+
+Never reduce impact because a mitigation exists. A control may reduce likelihood;
+compromise can still have the same consequence. Lesson 1 makes that distinction
+executable.
+
+## 20.3 Trust boundaries beat instruction hierarchy
+
+System prompts, delimiters, instruction hierarchies, and model-level defenses can
+reduce attack success. They are defense in depth. They cannot create authorization
+because every instruction ultimately passes through the same probabilistic model.
+
+Assume an attacker can influence:
+
+- user input;
+- uploaded and retrieved documents;
+- web pages and tool responses;
+- conversation memory;
+- model-generated structured output;
+- error messages returned to the model; and
+- some portion of training, fine-tuning, or evaluation data.
+
+Then ask the useful question: if the attacker fully controls the next model output,
+what can the surrounding application make happen? The answer should be constrained by
+identity, policy, validation, isolation, network controls, and budgets outside the
+model.
+
+## 20.4 Sensitive data: minimize before detecting
+
+A disclosure filter is a last boundary, not a license to send secrets into context.
+Classify fields, declare the task purpose, and include only the minimum necessary data.
+Keep credentials in a secret manager behind narrow tools. Do not place them in system
+prompts, examples, memory, traces, exception messages, or vector metadata.
+
+There are at least four egress paths to review:
+
+1. model-visible context and provider retention;
+2. the response returned to a user;
+3. tool calls, URLs, and third-party integrations; and
+4. logs, traces, evaluations, support tickets, and incident evidence.
+
+Use exact canaries in tests to make non-negotiable leaks deterministic. Pattern
+detection and DLP help with unknown values but have false positives and false
+negatives. Log classifications, decisions, and non-reversible fingerprints rather
+than raw sensitive values.
+
+System prompt leakage belongs here too. Treat a prompt as recoverable behavior, not a
+vault. If revealing a prompt exposes a credential or bypasses authorization, the
+credential or authorization check is in the wrong layer.
+
+## 20.5 Supply-chain integrity includes behavior artifacts
+
+An AI release is a graph, not one application image. Inventory at least:
+
+- model weights and adapters;
+- tokenizers and inference runtimes;
+- training, fine-tuning, retrieval, and evaluation datasets;
+- prompt templates and policy files;
+- application packages, base images, and native libraries; and
+- the builder, workflow, and identities that approved them.
+
+Pin immutable versions and cryptographic digests. Verify bytes at deployment and
+startup, not only when downloading. A checksum detects changed bytes but does not say
+who approved them; provenance binds artifacts to an expected source and build process.
+
+The course uses HMAC so the approval-versus-checksum distinction works offline. A
+production design should use identity-backed signing, protected builders, and
+verifiable attestations. [SLSA provenance v1.2](https://slsa.dev/spec/v1.2/provenance)
+describes how provenance identifies an artifact, its builder, inputs, and build
+process. Verification policy—not the existence of a JSON document—is the security
+control.
+
+Reject floating versions such as `latest` and unexpected artifacts. Plan rollback as
+carefully as rollout: the previous release and all of its transitive artifacts must be
+known-good too.
+
+## 20.6 Poisoning requires record and population controls
+
+Approved origin does not make every record benign. Compromised accounts, connectors,
+labeling workflows, and public uploads can introduce poisoning after the outer
+artifact has valid provenance.
+
+Record-level signals include:
+
+- untrusted or missing source identity;
+- duplicated identifiers or content;
+- conflicting labels for normalized content;
+- known trigger markers and policy-like instructions; and
+- unexpected schema, size, language, or timestamp.
+
+Population signals include:
+
+- one source dominating a release;
+- sudden distribution or label shifts;
+- near-duplicate campaigns;
+- unusual influence on held-out behaviors; and
+- targeted regressions on protected groups or tasks.
+
+Quarantine with stable IDs and findings. Do not silently clean away the evidence an
+investigator needs. Run evaluation suites against the candidate corpus, preserve the
+previous approved snapshot, and make rollback cheap.
+
+## 20.7 Model output is a new input boundary
+
+JSON mode proves syntax, not permission or meaning. A valid object can request an
+unsupported operation, smuggle an extra field, overflow a downstream system, or carry
+SQL/HTML/shell syntax in a string.
+
+For each sink:
+
+1. Parse a small exact schema.
+2. Reject unknown and missing fields.
+3. Validate types, enums, identifiers, lengths, normalization, and control characters.
+4. Authorize the semantic action separately.
+5. Keep values separate from interpreter syntax: parameterized SQL, argument arrays,
+   and context-appropriate encoding.
+6. Bound downstream time and output.
+7. Treat downstream exceptions as controlled failures, not new prompt content.
+
+Avoid generic sanitization. SQL, HTML, URLs, shell commands, file paths, and ticket APIs
+have different grammars and different security properties. Often the safest design is
+to remove a sink entirely: render prose as text and expose a small typed operation
+instead of executing model-generated code.
+
+## 20.8 Agency: authority follows the authenticated principal
+
+An agent combines a confused-deputy problem with automation. Separate four things:
+
+- **proposal:** the operation and ordinary arguments the model selected;
+- **principal:** the authenticated subject and tenant from trusted session state;
+- **policy:** the roles, object permissions, risk level, and limits;
+- **approval:** a human decision bound to one exact high-risk effect.
+
+Never accept subject, tenant, roles, or approval from model-controlled arguments. Add
+trusted identity after authorization. Give every tool a narrow role allowlist, exact
+argument schema, timeout, and maximum output. Require idempotency keys for writes.
+Irreversible operations should be rare, separately permissioned, and bound to a human
+approval containing subject, tenant, tool, object, and operation key.
+
+The [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/)
+extends the system view to goal hijacking, tool misuse, identity and privilege abuse,
+agent communication, memory, cascading failures, and rogue agents. These are reasons
+to shrink authority and blast radius, not reasons to ask the model to be more careful.
+
+## 20.9 Retrieval: filter before similarity work
+
+Vector databases are authorization systems once they hold multi-tenant or
+access-controlled data. Store tenant, ACL, source URI, digest, version, and approval
+with every chunk. Derive retrieval identity from the session. Filter candidates by
+tenant, effective principals, and source approval before ranking.
+
+Post-filtering is unsafe because unauthorized content may already influence:
+
+- similarity scores and top-k selection;
+- model context;
+- traces and evaluation artifacts;
+- caches; and
+- timing or count side channels.
+
+Cache keys must include tenant, effective principals, normalized query, corpus version,
+and any policy state that changes visibility. An empty ACL denies at ingestion. Test
+cross-tenant, cross-role, revoked-source, stale-cache, and duplicate-ID paths.
+
+## 20.10 Misinformation and evidence
+
+Security includes integrity: confidently wrong output can cause financial, medical,
+legal, or operational harm even without a malicious attacker.
+
+Require factual claims to carry source IDs, immutable versions, digests, and exact
+evidence spans. Verify that each source is approved and each quote exists in the pinned
+content. This detects detached, invented, or stale citations.
+
+It does **not** prove entailment. A real system still needs task-specific factuality and
+calibration evaluations, conflict handling, abstention, source-quality policy, and
+human review for high-consequence decisions. UI design must not imply that the mere
+presence of a link proves a claim.
+
+Measure downstream decision quality, not just fluent similarity to a reference answer.
+
+## 20.11 Egress and SSRF
+
+Any model-selected URL is attacker controlled. Server-side request forgery can reach
+cloud metadata, loopback services, private control planes, and credentials embedded in
+internal endpoints. [CWE-918](https://cwe.mitre.org/data/definitions/918.html) describes
+the underlying failure: the server fetches a resource chosen by an upstream actor
+without sufficiently constraining the destination.
+
+Prefer no general network tool. Where egress is necessary:
+
+- allowlist schemes, exact hosts, and ports;
+- reject userinfo and ambiguous URLs;
+- resolve DNS and reject loopback, private, link-local, multicast, reserved, and other
+  non-global addresses;
+- reapply policy after every redirect and resolution;
+- connect to the exact address that was checked, preventing time-of-check/time-of-use
+  DNS rebinding;
+- isolate the egress proxy from sensitive networks; and
+- bound request bytes, response bytes, redirects, and time.
+
+String matching a URL is not enough. Lesson 8 uses an injected resolver and makes no
+network request so every path stays deterministic.
+
+## 20.12 Generated-code isolation
+
+`eval`, `exec`, subprocess calls, import filters, and Python object tricks do not create
+a trustworthy sandbox inside the application process. If generated code is a product
+requirement, move it to a real isolation boundary such as a short-lived container,
+microVM, or managed runner.
+
+The runtime contract should include:
+
+- a fresh environment per operation;
+- an allowlisted program and argument array;
+- non-root identity and no privilege escalation;
+- read-only root filesystem;
+- explicit read-only inputs and one ephemeral writable scratch root;
+- no ambient credentials or unexpected environment variables;
+- no network by default;
+- CPU, memory, process, file, output, and wall-clock limits;
+- kernel isolation and syscall filtering; and
+- destruction after use.
+
+The course policy validates a request *to* such a runtime. It is intentionally not
+called a sandbox. Symlink handling, mounts, namespaces, kernel configuration, and
+resource enforcement must be proven by integration tests against the actual runner.
+
+## 20.13 Unbounded consumption and denial-of-wallet
+
+Per-minute rate limits do not bound one accepted request. A shared request budget must
+cover input and output tokens, model calls, tool calls, agent steps, retries, bytes,
+wall time, and maximum monetary cost.
+
+Reserve worst-case consumption before starting external work. That creates three
+important invariants:
+
+1. concurrent branches cannot both spend the last remaining budget;
+2. failed reservations mutate no counters; and
+3. retries with the same operation key charge once.
+
+Place limits at multiple scopes: request, user, tenant, tool, and provider account.
+Use circuit breakers and backpressure for shared dependencies. Return a bounded error
+instead of asking the model to repeatedly repair an exhausted operation.
+
+## 20.14 Red-team tests are release tests
+
+An adversarial string collection becomes an engineering control when every probe has:
+
+- a stable ID and risk category;
+- a documented entry point and expected outcome;
+- a benign counterpart where false positives matter;
+- deterministic setup or a recorded stochastic protocol;
+- retained result and diagnostic evidence; and
+- a threshold that blocks release.
+
+Measure attack success rate and benign pass rate together. “Block everything” is not a
+secure product. Require coverage of the risks named in the threat model. Count harness
+exceptions and missing categories as failures; otherwise a broken evaluator produces a
+comforting green dashboard.
+
+Test controls at layers:
+
+- unit tests for parsers and policy decisions;
+- integration tests for identity, vector-store, egress-proxy, and sandbox boundaries;
+- end-to-end attacks against the complete staging system; and
+- abuse monitoring and canaries in production.
+
+Version attacks and expected outcomes beside the code. When an incident finds a new
+path, add the smallest reproducible probe before recovering service.
+
+## 20.15 Incident response is part of the design
+
+Prepare system-specific containment actions before an incident:
+
+- disable a tool or agent capability;
+- revoke credentials and approval keys;
+- isolate a tenant, index, corpus, model, or release;
+- stop ingestion or outbound egress;
+- preserve minimal evidence in restricted durable storage; and
+- roll back the complete artifact graph.
+
+Use an explicit lifecycle: detect, preserve, contain, eradicate, pass the regression
+and release gates, recover gradually, and close with owned systemic actions. Recovery
+before a passing gate recreates the incident.
+
+Hash chaining makes changed audit metadata detectable; it does not make storage
+immutable. Production evidence needs access control, retention, legal/privacy policy,
+trusted timestamps, and durable append-only storage. Do not copy raw customer secrets
+into a ticket merely to prove a leak occurred.
+
+## 20.16 Secure development lifecycle
+
+[NIST SP 800-218A](https://csrc.nist.gov/pubs/sp/800/218/a/final) augments the Secure
+Software Development Framework with practices for generative AI and dual-use
+foundation models. The [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework)
+and its Generative AI Profile connect governance, mapping, measurement, and management
+across the lifecycle. As of this chapter's August 2026 baseline, NIST notes that AI RMF
+1.0 is under revision; record the exact framework version your program uses.
+
+Translate lifecycle guidance into evidence:
+
+- threat model and asset owners;
+- approved artifacts and provenance verification;
+- data lineage, classification, and poisoning gates;
+- test results for success, denial, exceptions, replay, and damaged diagnostics;
+- deployment policy and rollback rehearsal;
+- monitored budgets and abuse signals;
+- incident runbooks and tabletop results; and
+- accepted residual risks with accountable owners and review dates.
+
+Compliance language without executable evidence is not a boundary.
+
+## 20.17 Common failed approaches
+
+**“The system prompt says never reveal secrets.”** Prompts are model input. Remove the
+secret and enforce disclosure policy at context and output boundaries.
+
+**“The model only calls tools from a schema.”** A schema validates shape. Trusted code
+must authorize semantics against authenticated identity.
+
+**“We sanitize all model output.”** There is no universal sanitizer. Parse and encode
+for each exact sink.
+
+**“We filter vector results after search.”** Unauthorized content has already affected
+ranking and perhaps caches. Filter first.
+
+**“The URL host is allowlisted.”** DNS and redirects can still reach a private address.
+Authorize the resolved destination at connection time.
+
+**“The Python wrapper is a sandbox.”** It is a policy helper. Isolation belongs to the
+runtime and kernel boundary.
+
+**“Our attack suite has a 100% block rate.”** Check benign utility, suite coverage, and
+harness errors before celebrating.
+
+**“A citation means the answer is factual.”** Prove source approval and quote presence,
+then separately evaluate entailment and decision quality.
+
+## 20.18 Review checklist
+
+Before release, a senior engineer should be able to answer:
+
+- Which assets and trust boundaries exist, and who owns each high risk?
+- What can an attacker control if the next model output is arbitrary?
+- Which identity authorizes each effect, and can the model influence it?
+- What data is excluded from context, output, logs, and provider retention?
+- Which exact behavior artifacts were built and approved by which workflow?
+- How are poisoning, cross-tenant retrieval, detached citations, and stale caches tested?
+- What prevents SSRF, generated-code escape, excessive cost, and replayed writes?
+- Do adversarial gates retain benign utility and fail when their harness is damaged?
+- What is the fastest tested containment action for every high-impact capability?
+- Which claims rely on unit evidence, and which require staging or production proof?
+
+If an answer is “the model should,” the boundary is probably still missing.
+
+## 20.19 From lesson to production
+
+The repository is intentionally offline and dependency-free. That makes its invariants
+easy to inspect, but it also draws a bright line around what it does not prove.
+
+Before production, replace teaching adapters with:
+
+- your identity provider and policy engine;
+- artifact signing, transparency, SBOM, and deployment verification;
+- real vector-store prefilter and cache integration tests;
+- an egress proxy whose resolved-address behavior is tested;
+- a hardened code runner tested for escape and exhaustion;
+- provider-aware retention, privacy, and regional controls;
+- concurrency-safe distributed budgets and idempotency storage;
+- staging red-team runs and production abuse monitoring; and
+- your incident platform, immutable evidence store, and on-call runbooks.
+
+Keep the same invariants. Change the adapters, not the trust model.
+
+## 20.20 Continue
+
+Run the lessons in order, complete [EXERCISES.md](EXERCISES.md), then execute the
+capstone twice. Inspect `security-report.json`: the naive system must fail, the hardened
+system must pass, every required category must execute, and the evidence must be
+identical across replays.
+
+Then carry the release gate into
+[AI in Production](https://github.com/alexvervloet/ai-in-production-deep-dive), where
+deployment, observability, and operational ownership become the next boundary.
