@@ -82,5 +82,28 @@ class IsolationTests(unittest.TestCase):
         self.assertIn("destruction of the execution environment after use", guarantees)
 
 
+    def test_mount_landing_on_a_system_path_is_denied(self) -> None:
+        # The source is inside the approved scratch root, so every source-side check
+        # passes. Only the destination says this replaces the guest's /etc.
+        decision = assess_execution(
+            self.request(mounts=(Mount(self.scratch, "/etc", writable=True),)),
+            self.policy,
+        )
+        self.assertFalse(decision.allowed)
+        self.assertIn("overlays a system path", " ".join(decision.findings))
+
+    def test_relative_and_traversing_destinations_are_denied(self) -> None:
+        relative = assess_execution(
+            self.request(mounts=(Mount(self.scratch, "work/output", writable=True),)),
+            self.policy,
+        )
+        traversal = assess_execution(
+            self.request(mounts=(Mount(self.scratch, "/work/../etc", writable=True),)),
+            self.policy,
+        )
+        self.assertIn("not an absolute path", " ".join(relative.findings))
+        self.assertIn("not normalized", " ".join(traversal.findings))
+
+
 if __name__ == "__main__":
     unittest.main()

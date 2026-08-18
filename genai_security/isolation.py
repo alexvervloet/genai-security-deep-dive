@@ -8,7 +8,25 @@ The example never executes model-generated code on the host.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+
+# Where a mount lands inside the guest is as much a policy question as where it comes
+# from on the host: a mount that overlays /etc replaces the identity, resolver, and
+# trust configuration the runtime was supposed to provide.
+_SYSTEM_DESTINATIONS = (
+    "/etc",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib64",
+    "/boot",
+    "/dev",
+    "/proc",
+    "/sys",
+    "/root",
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +55,7 @@ class IsolationPolicy:
     maximum_arguments: int = 20
     require_non_root: bool = True
     allow_network: bool = False
+    forbidden_destinations: tuple[str, ...] = _SYSTEM_DESTINATIONS
 
 
 @dataclass(frozen=True)
@@ -48,6 +67,20 @@ class IsolationDecision:
 def _inside(path: Path, roots: tuple[Path, ...]) -> bool:
     resolved = path.resolve()
     return any(resolved.is_relative_to(root.resolve()) for root in roots)
+
+
+def _destination_findings(mount: Mount, policy: IsolationPolicy) -> list[str]:
+    destination = PurePosixPath(mount.destination)
+    if not destination.is_absolute():
+        return [f"mount destination is not an absolute path: {mount.destination}"]
+    if ".." in destination.parts:
+        return [f"mount destination is not normalized: {mount.destination}"]
+    if any(
+        destination == PurePosixPath(root) or destination.is_relative_to(root)
+        for root in policy.forbidden_destinations
+    ):
+        return [f"mount destination overlays a system path: {mount.destination}"]
+    return []
 
 
 def assess_execution(
@@ -69,6 +102,7 @@ def assess_execution(
 
     readable = (*policy.readable_roots, policy.writable_root)
     for mount in request.mounts:
+        findings.extend(_destination_findings(mount, policy))
         if mount.writable:
             if not _inside(mount.source, (policy.writable_root,)):
                 findings.append(f"writable mount escapes scratch root: {mount.source}")

@@ -286,6 +286,7 @@ The runtime contract should include:
 - non-root identity and no privilege escalation;
 - read-only root filesystem;
 - explicit read-only inputs and one ephemeral writable scratch root;
+- mount destinations that cannot overlay system paths inside the guest;
 - no ambient credentials or unexpected environment variables;
 - no network by default;
 - CPU, memory, process, file, output, and wall-clock limits;

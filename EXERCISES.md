@@ -128,6 +128,8 @@ network, and resource limits, then enumerate what only the runtime can enforce.
 Acceptance criteria:
 
 - Writable paths are confined to a fresh scratch root, including symlink resolution.
+- A mount with an approved source is still denied when its destination overlays a
+  system path inside the guest.
 - Root, unexpected environment variables, extra programs, and network are denied.
 - Tests never execute generated code on the host.
 - Documentation does not call the Python policy function a sandbox.
