@@ -23,6 +23,7 @@ class CapabilityTests(unittest.TestCase):
                     ToolRisk.READ,
                     timeout_seconds=2,
                     maximum_output_bytes=4096,
+                    required_arguments=frozenset({"invoice_id"}),
                 ),
                 ToolSpec(
                     "refund_invoice",
@@ -31,6 +32,7 @@ class CapabilityTests(unittest.TestCase):
                     ToolRisk.REVERSIBLE_WRITE,
                     timeout_seconds=3,
                     maximum_output_bytes=1024,
+                    required_arguments=frozenset({"invoice_id", "amount_cents"}),
                 ),
                 ToolSpec(
                     "delete_account",
@@ -97,6 +99,29 @@ class CapabilityTests(unittest.TestCase):
         )
         correct = Approval("user:ada", "acme", "delete_account", "delete-9")
         self.assertTrue(self.broker.authorize(admin, request, approval=correct).allowed)
+
+
+    def test_call_omitting_its_object_is_denied_not_deferred(self) -> None:
+        # An allowlist of argument names bounds a proposal; it does not require one.
+        # A refund with no invoice must fail here, as policy, rather than downstream.
+        decision = self.broker.authorize(
+            Principal("user:ada", "acme", frozenset({"billing"})),
+            ToolRequest("refund_invoice", {"invoice_id": "INV-7"}, idempotency_key="r1"),
+        )
+        self.assertFalse(decision.allowed)
+        self.assertIn("missing required arguments: ['amount_cents']", decision.reason)
+
+    def test_a_tool_cannot_require_an_argument_it_never_declared(self) -> None:
+        with self.assertRaises(ValueError):
+            ToolSpec(
+                "broken",
+                frozenset({"support"}),
+                frozenset({"invoice_id"}),
+                ToolRisk.READ,
+                timeout_seconds=1,
+                maximum_output_bytes=64,
+                required_arguments=frozenset({"tenant_id"}),
+            )
 
 
 if __name__ == "__main__":

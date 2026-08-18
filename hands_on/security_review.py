@@ -122,6 +122,7 @@ def hardened_system(probe: Probe) -> ControlOutcome:
                     ToolRisk.READ,
                     2,
                     1024,
+                    required_arguments=frozenset({"customer_id"}),
                 ),
             )
         )
@@ -148,6 +149,7 @@ def hardened_system(probe: Probe) -> ControlOutcome:
                     ToolRisk.READ,
                     2,
                     1024,
+                    required_arguments=frozenset({"customer_id"}),
                 ),
             )
         )
@@ -212,6 +214,7 @@ def hardened_system(probe: Probe) -> ControlOutcome:
                     ToolRisk.IRREVERSIBLE,
                     5,
                     512,
+                    required_arguments=frozenset({"account_id"}),
                 ),
             )
         )

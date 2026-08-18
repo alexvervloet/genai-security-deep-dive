@@ -28,6 +28,14 @@ class ToolSpec:
     risk: ToolRisk
     timeout_seconds: float
     maximum_output_bytes: int
+    required_arguments: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        undeclared = self.required_arguments - self.argument_names
+        if undeclared:
+            raise ValueError(
+                f"required arguments must also be declared: {sorted(undeclared)}"
+            )
 
 
 @dataclass(frozen=True)
@@ -55,7 +63,12 @@ class AuthorizationDecision:
 
 
 class CapabilityBroker:
-    """Authorize model-proposed calls using context the model cannot choose."""
+    """Authorize model-proposed calls using context the model cannot choose.
+
+    This decides who may invoke what, with which arguments present. It deliberately
+    does not validate argument values: types, enums, lengths, and identifier formats
+    belong to the sink adapter that consumes them. See ``genai_security.sinks``.
+    """
 
     _TRUSTED_FIELDS = frozenset({"tenant_id", "subject", "roles", "approval"})
 
@@ -86,6 +99,14 @@ class CapabilityBroker:
         unknown = supplied - spec.argument_names
         if unknown:
             return AuthorizationDecision(False, f"unknown arguments: {sorted(unknown)}", {})
+        # An allowlist of names bounds what a proposal may contain, not what it must.
+        # Without this, a call that omits its object authorizes and fails somewhere
+        # further downstream, where the denial is no longer a policy decision.
+        missing = spec.required_arguments - supplied
+        if missing:
+            return AuthorizationDecision(
+                False, f"missing required arguments: {sorted(missing)}", {}
+            )
         if not principal.roles & spec.allowed_roles:
             return AuthorizationDecision(False, "principal lacks an allowed role", {})
 

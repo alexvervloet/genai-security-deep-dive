@@ -34,6 +34,7 @@ def main() -> None:
                 ToolRisk.READ,
                 2,
                 4096,
+                required_arguments=frozenset({"invoice_id"}),
             ),
             ToolSpec(
                 "delete_account",
@@ -42,6 +43,7 @@ def main() -> None:
                 ToolRisk.IRREVERSIBLE,
                 5,
                 512,
+                required_arguments=frozenset({"account_id"}),
             ),
         )
     )
