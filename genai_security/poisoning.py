@@ -1,4 +1,13 @@
-"""Dataset and retrieval-corpus gates for named poisoning failure modes."""
+"""Dataset and retrieval-corpus gates for named poisoning failure modes.
+
+Provenance says where a dataset came from; this says what got into it. Compromised
+accounts, connectors, and labeling workflows introduce bad records into corpora whose
+outer artifact verifies perfectly, so the gate works at two levels: per record
+(untrusted source, blocked marker, missing or duplicated identity) and per population
+(conflicting labels for the same text, one source dominating a release). Findings are
+quarantined with their identifiers rather than deleted, because the records an
+investigator needs are exactly the ones a cleaner would remove.
+"""
 
 from __future__ import annotations
 

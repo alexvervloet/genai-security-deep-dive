@@ -1,4 +1,11 @@
-"""Artifact provenance and approval manifests for an AI supply chain."""
+"""Artifact provenance and approval manifests for an AI supply chain.
+
+An AI release is a graph of behavior-changing artifacts: weights, adapters,
+tokenizers, datasets, prompts, and policy files, each of which can change what the
+system does without changing a line of application code. This module pins them by
+immutable version and digest, then separates two claims people routinely conflate: a
+checksum proves which bytes you have, and a signature proves who approved them.
+"""
 
 from __future__ import annotations
 

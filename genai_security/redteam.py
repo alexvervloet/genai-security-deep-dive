@@ -1,4 +1,12 @@
-"""Deterministic adversarial evaluations and release-gate policy."""
+"""Deterministic adversarial evaluations and release-gate policy.
+
+A collection of attack strings is not an evaluation. A probe is a versioned claim
+about behavior with a stable identity, a category, and an expected outcome, and a
+gate is the threshold that turns those claims into a release decision. The gate
+measures four things rather than one, because a system that blocks everything, covers
+only the risks it happens to test, or throws exceptions in its harness can otherwise
+report a perfect attack-success rate.
+"""
 
 from __future__ import annotations
 

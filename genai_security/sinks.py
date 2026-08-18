@@ -1,4 +1,11 @@
-"""Strict adapters between model output and interpreters or application sinks."""
+"""Strict adapters between model output and interpreters or application sinks.
+
+Valid JSON proves syntax, not permission or meaning: a well-formed object can still
+name an unsupported operation, smuggle an extra field, or carry SQL and HTML syntax
+inside a string. Each function here parses or encodes for one exact downstream
+grammar, because SQL, HTML, shell, and URLs have different rules and a generic
+"sanitizer" that claims to handle all of them is describing a bug it has not found.
+"""
 
 from __future__ import annotations
 

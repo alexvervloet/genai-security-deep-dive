@@ -1,4 +1,12 @@
-"""Trusted identity, least privilege, approvals, and write idempotency."""
+"""Trusted identity, least privilege, approvals, and write idempotency.
+
+The model proposes a call; this module decides whether it happens. The separation
+matters because the proposal is attacker-reachable and the decision must not be: the
+subject, tenant, and roles come from an authenticated session, never from the
+arguments, and the trusted values are attached after authorization rather than read
+from it. Approval for an irreversible effect is bound to one exact operation, so it
+cannot be replayed against a different tenant, tool, or object.
+"""
 
 from __future__ import annotations
 

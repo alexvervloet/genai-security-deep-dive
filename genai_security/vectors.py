@@ -1,4 +1,11 @@
-"""Tenant, ACL, and provenance boundaries for retrieval data."""
+"""Tenant, ACL, and provenance boundaries for retrieval data.
+
+A vector index holding more than one tenant's data is an authorization system, and
+the ordering is the whole lesson: filter candidates by trusted identity before
+ranking, not after. Content removed from a result list has already influenced
+similarity scores, top-k selection, caches, and traces. Cache keys carry the same
+authorization context for the same reason.
+"""
 
 from __future__ import annotations
 

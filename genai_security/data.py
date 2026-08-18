@@ -1,4 +1,11 @@
-"""Data minimization and disclosure controls for model context and output."""
+"""Data minimization and disclosure controls for model context and output.
+
+Two boundaries, in priority order. The first is what enters the model at all: a field
+is included only when its classification is within policy and the declared purpose
+authorizes it, because the safest secret is the one never sent. The second is what
+leaves: an output filter blocking exact canaries and redacting what policy forbids.
+The second exists because the first is never perfect, not as permission to skip it.
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,11 @@
-"""A small, testable incident lifecycle with hash-chained audit evidence."""
+"""A small, testable incident lifecycle with hash-chained audit evidence.
+
+Response is a sequence with real preconditions, not a status field: recovery before a
+passing gate recreates the incident it was meant to end. The state machine here makes
+skipping a step raise rather than merely look wrong, records metadata about evidence
+instead of copying the evidence itself, and chains the audit trail so a changed record
+is detectable. Detectable is not the same as immutable; see validate_audit.
+"""
 
 from __future__ import annotations
 

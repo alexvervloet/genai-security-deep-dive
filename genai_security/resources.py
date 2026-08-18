@@ -1,4 +1,11 @@
-"""Pre-call resource reservations for cost and denial-of-wallet controls."""
+"""Pre-call resource reservations for cost and denial-of-wallet controls.
+
+Rate limits bound how often requests arrive; they do nothing about one accepted
+request that recurses, fans out through tools, and generates unbounded output. The
+budget here is shared across a whole request and charged before the work rather than
+after, which is what stops two concurrent branches from both spending the last of it.
+A rejected reservation leaves every counter untouched, and a replayed one charges once.
+"""
 
 from __future__ import annotations
 
