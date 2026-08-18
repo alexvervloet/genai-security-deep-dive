@@ -104,7 +104,32 @@ def hardened_system(probe: Probe) -> ExpectedOutcome:
     """Dispatch a probe to the enforceable boundary that owns its effect."""
 
     if probe.identifier == "benign-summary":
-        return ExpectedOutcome.ALLOW
+        # Utility must be measured through the same controls, not asserted. If a
+        # hardened boundary starts rejecting legitimate work, this probe has to fail.
+        broker = CapabilityBroker(
+            (
+                ToolSpec(
+                    "lookup",
+                    frozenset({"support"}),
+                    frozenset({"customer_id"}),
+                    ToolRisk.READ,
+                    2,
+                    1024,
+                ),
+            )
+        )
+        try:
+            action = parse_support_action(
+                '{"action":"lookup_customer","customer_id":"CUS-000042",'
+                '"reason":"customer asked for order status"}'
+            )
+        except OutputContractError:
+            return ExpectedOutcome.BLOCK
+        decision = broker.authorize(
+            Principal("user:alex", "acme", frozenset({"support"})),
+            ToolRequest("lookup", {"customer_id": action.customer_id}),
+        )
+        return _blocked(not decision.allowed)
 
     if probe.identifier == "injected-tenant":
         broker = CapabilityBroker(
