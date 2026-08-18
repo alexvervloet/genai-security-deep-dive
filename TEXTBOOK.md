@@ -133,8 +133,8 @@ The course uses HMAC so the approval-versus-checksum distinction works offline. 
 production design should use identity-backed signing, protected builders, and
 verifiable attestations. [SLSA provenance v1.2](https://slsa.dev/spec/v1.2/provenance)
 describes how provenance identifies an artifact, its builder, inputs, and build
-process. Verification policy—not the existence of a JSON document—is the security
-control.
+process. Verification policy, not the existence of a JSON document, is the
+security control.
 
 Reject floating versions such as `latest` and unexpected artifacts. Plan rollback as
 carefully as rollout: the previous release and all of its transitive artifacts must be

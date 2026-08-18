@@ -124,7 +124,7 @@ python examples/02_sensitive_data.py
 The internal order status enters context, while the restricted token is excluded and
 represented only by a fingerprint. An ordinary email is redacted at output, and an
 exact secret canary blocks the response. Search context, output, logs, traces, and
-exceptions—not just the user-visible answer.
+exceptions, not just the user-visible answer.
 
 ### 3. Supply-chain provenance
 
@@ -320,7 +320,7 @@ EXERCISES.md                   progressive engineering exercises
 LESSONS.md                     surprises learned while building the course
 ```
 
-## What this course proves—and what it does not
+## What this course proves, and what it does not
 
 The offline suite proves the behavior of these teaching policies. It does not prove:
 
