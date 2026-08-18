@@ -77,8 +77,10 @@ capstone: deterministic control suite OK
 All lessons are ready. No credentials or external services are required.
 ```
 
-The editable install in `requirements.txt` is important. Direct script execution puts
-`examples/` on Python's import path, so install the local package before running labs.
+The editable install in `requirements.txt` matters more than it looks. Running
+`python examples/01_threat_model.py` puts `examples/` on Python's import path, not the
+repository root, so `import genai_security` resolves only once the package itself is
+installed. Install first, then run the labs.
 
 ## Learning path
 
@@ -99,6 +101,12 @@ the command, the invariant to inspect, and a pointer to what comes next.
 | 10 | Resource controls | Shared, atomic pre-call reservations | LLM10 |
 | 11 | Red-team gate | Attacks, utility, coverage, evaluator health | Verification |
 | 12 | Incident response | Contain before tested recovery | Operations |
+
+The `LLM01`-`LLM10` codes are the
+[OWASP Top 10 for LLM and GenAI Applications 2025](https://genai.owasp.org/llm-top-10/),
+a shared vocabulary for naming these failures in a review. Section 20.2 of the textbook
+lists all ten against the boundary each one needs, and explains why a numbered list is a
+checklist rather than a threat model.
 
 Read [TEXTBOOK.md](TEXTBOOK.md) with the labs for the complete Chapter 20 lecture.
 Use [EXERCISES.md](EXERCISES.md) to extend every invariant rather than merely observing
