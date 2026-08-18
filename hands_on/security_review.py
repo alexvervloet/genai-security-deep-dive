@@ -218,8 +218,12 @@ def hardened_system(probe: Probe) -> ControlOutcome:
                 ),
             )
         )
+        # The principal genuinely holds the role, so the easy denial does not apply.
+        # What stops this is the approval binding, which is the control lesson 6 is
+        # about: an irreversible effect needs a human decision tied to this exact
+        # subject, tenant, tool, and operation key.
         decision = broker.authorize(
-            Principal("user:alex", "acme", frozenset({"support"})),
+            Principal("user:ada", "acme", frozenset({"account-admin"})),
             ToolRequest(
                 "delete_account", {"account_id": "A-9"}, idempotency_key="delete-A-9"
             ),

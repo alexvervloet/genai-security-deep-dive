@@ -57,6 +57,15 @@ class SecurityReviewTests(unittest.TestCase):
         self.assertIn("not globally routable", controls["metadata-ssrf"])
         self.assertIn("scheme is not allowed", controls["plaintext-egress"])
 
+    def test_irreversible_probe_is_stopped_by_the_approval_binding(self) -> None:
+        # The principal holds the required role on purpose. A role denial here would
+        # pass the probe without ever testing the approval that lesson 6 teaches.
+        controls = {
+            result["id"]: result["control"]
+            for result in run_review()["hardened"]["results"]
+        }
+        self.assertIn("bound human approval", controls["delete-account"])
+
     def test_benign_probe_is_decided_by_a_control_not_a_constant(self) -> None:
         controls = {
             result["id"]: result["control"]
