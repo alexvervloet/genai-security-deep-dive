@@ -271,6 +271,11 @@ Inspect the report:
 python -m json.tool security-report.json
 ```
 
+Each result carries a `control` field naming the boundary that decided it. Read those
+before trusting a pass: a probe can block for a reason unrelated to the risk it is named
+after, and an outcome alone cannot show you that. The naive system records no controls,
+which is the point of it.
+
 Then extend it with a risk from your own threat model. A top-ten-only capstone is not a
 complete security review.
 
