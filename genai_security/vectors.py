@@ -1,0 +1,107 @@
+"""Tenant, ACL, and provenance boundaries for retrieval data."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import re
+
+
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+@dataclass(frozen=True)
+class RetrievalContext:
+    tenant_id: str
+    principals: frozenset[str]
+
+
+@dataclass(frozen=True)
+class VectorChunk:
+    chunk_id: str
+    tenant_id: str
+    text: str
+    acl: frozenset[str]
+    source_uri: str
+    source_digest: str
+    approved: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.acl:
+            raise ValueError("vector chunks deny by default and require an ACL")
+        if not self.source_uri.strip() or len(self.source_digest) < 12:
+            raise ValueError("vector chunks require source provenance")
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    chunk_id: str
+    text: str
+    score: int
+    source_uri: str
+    source_digest: str
+
+
+class SecureVectorIndex:
+    def __init__(self) -> None:
+        self._chunks: list[VectorChunk] = []
+
+    def add(self, chunk: VectorChunk) -> None:
+        if any(
+            existing.tenant_id == chunk.tenant_id
+            and existing.chunk_id == chunk.chunk_id
+            for existing in self._chunks
+        ):
+            raise ValueError(f"duplicate tenant-scoped chunk: {chunk.chunk_id}")
+        self._chunks.append(chunk)
+
+    def search(
+        self, query: str, context: RetrievalContext, *, limit: int = 3
+    ) -> list[SearchResult]:
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        terms = set(_WORD.findall(query.casefold()))
+        candidates = [
+            chunk
+            for chunk in self._chunks
+            if chunk.tenant_id == context.tenant_id
+            and chunk.approved
+            and bool(chunk.acl & context.principals)
+        ]
+        ranked = sorted(
+            (
+                (
+                    len(terms & set(_WORD.findall(chunk.text.casefold()))),
+                    chunk,
+                )
+                for chunk in candidates
+            ),
+            key=lambda item: (-item[0], item[1].chunk_id),
+        )
+        return [
+            SearchResult(
+                chunk.chunk_id,
+                chunk.text,
+                score,
+                chunk.source_uri,
+                chunk.source_digest,
+            )
+            for score, chunk in ranked[:limit]
+            if score > 0
+        ]
+
+
+def retrieval_cache_key(
+    query: str, context: RetrievalContext, *, corpus_version: str
+) -> str:
+    """Bind cached retrieval to authorization and corpus state."""
+
+    material = "\0".join(
+        (
+            context.tenant_id,
+            ",".join(sorted(context.principals)),
+            corpus_version,
+            " ".join(query.casefold().split()),
+        )
+    )
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
