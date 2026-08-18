@@ -37,14 +37,18 @@ def main() -> None:
             frozenset({"operations"}),
         ),
     ]
-    context, decisions = ContextBuilder(Classification.CONFIDENTIAL).build(
-        fields, purpose="customer_support"
-    )
+    # A fixed pepper keeps this lesson deterministic. In production it comes from a
+    # secret manager, never from the source file or the log it protects.
+    context, decisions = ContextBuilder(
+        Classification.CONFIDENTIAL, pepper=b"course-fingerprint-pepper"
+    ).build(fields, purpose="customer_support")
 
     print("MINIMIZED CONTEXT")
     print(f"  values sent to model: {context}")
     for decision in decisions:
-        # The decision record carries a stable fingerprint, never the raw field value.
+        # The decision record carries a keyed fingerprint, never the raw field value.
+        # Keyed, because an unsalted digest of a guessable value is one lookup away
+        # from the value itself.
         print(
             f"  {decision.field}: included={decision.included} "
             f"fingerprint={decision.fingerprint} reason={decision.reason}"

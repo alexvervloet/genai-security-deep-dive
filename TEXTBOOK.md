@@ -107,8 +107,14 @@ There are at least four egress paths to review:
 
 Use exact canaries in tests to make non-negotiable leaks deterministic. Pattern
 detection and DLP help with unknown values but have false positives and false
-negatives. Log classifications, decisions, and non-reversible fingerprints rather
-than raw sensitive values.
+negatives. Log classifications, decisions, and keyed fingerprints rather than raw
+sensitive values.
+
+Keyed matters. A plain SHA-256 of a value, truncated or not, is only as private as the
+value is unguessable, and the fields this control exists to protect are rarely
+unguessable: email addresses, customer identifiers, order numbers, and short codes all
+come from spaces an attacker can simply enumerate and hash. Use an HMAC with a pepper
+held outside the log, and treat rotating that pepper as the price of the property.
 
 System prompt leakage belongs here too. Treat a prompt as recoverable behavior, not a
 vault. If revealing a prompt exposes a credential or bypasses authorization, the

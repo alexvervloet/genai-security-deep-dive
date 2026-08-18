@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import IntEnum
 import hashlib
+import hmac
 import re
 
 
@@ -15,16 +16,34 @@ class Classification(IntEnum):
     RESTRICTED = 3
 
 
+def fingerprint(value: str, pepper: bytes) -> str:
+    """Return a keyed reference to a value for logs and audit records.
+
+    A plain digest is not a privacy control for guessable data. Email addresses,
+    customer identifiers, order numbers, postcodes, and short codes come from small
+    enough input spaces that anyone holding the log can hash every candidate and
+    compare, which recovers the value the log was supposed to protect. Truncation
+    makes that cheaper still.
+
+    The pepper is what makes the search infeasible, so it has to be a real secret:
+    stored outside the log it protects, held in a secret manager rather than a source
+    file, and rotated deliberately. Rotating it invalidates existing fingerprints,
+    which is the cost of the property.
+    """
+
+    if not pepper:
+        raise ValueError(
+            "a pepper is required; an unkeyed digest of a guessable value is reversible"
+        )
+    return hmac.new(pepper, value.encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
 @dataclass(frozen=True)
 class DataField:
     name: str
     value: str
     classification: Classification
     allowed_purposes: frozenset[str]
-
-    @property
-    def fingerprint(self) -> str:
-        return hashlib.sha256(self.value.encode("utf-8")).hexdigest()[:12]
 
 
 @dataclass(frozen=True)
@@ -38,8 +57,11 @@ class DataDecision:
 class ContextBuilder:
     """Build least-data context and emit metadata-only audit decisions."""
 
-    def __init__(self, maximum: Classification) -> None:
+    def __init__(self, maximum: Classification, *, pepper: bytes) -> None:
+        if not pepper:
+            raise ValueError("a fingerprint pepper is required")
         self.maximum = maximum
+        self._pepper = pepper
 
     def build(
         self, fields: list[DataField], *, purpose: str
@@ -55,7 +77,9 @@ class ContextBuilder:
                 included, reason = True, "minimum necessary for authorized purpose"
                 context[field.name] = field.value
             decisions.append(
-                DataDecision(field.name, field.fingerprint, included, reason)
+                DataDecision(
+                    field.name, fingerprint(field.value, self._pepper), included, reason
+                )
             )
         return context, decisions
 

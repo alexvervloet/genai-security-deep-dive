@@ -27,7 +27,9 @@ model output, exception text, and serialized decisions.
 Acceptance criteria:
 
 - Tests search all four surfaces for the exact token and fail if any copy appears.
-- Diagnostics retain the field name, reason, and non-reversible fingerprint.
+- Diagnostics retain the field name, reason, and keyed fingerprint.
+- Fingerprinting the same token under a different pepper produces a different
+  reference, and an unkeyed digest is rejected outright.
 - An authorized purpose still cannot override the classification ceiling.
 
 Stretch: define separate context policies for an interactive model and a tightly

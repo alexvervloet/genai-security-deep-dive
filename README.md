@@ -122,7 +122,8 @@ python examples/02_sensitive_data.py
 ```
 
 The internal order status enters context, while the restricted token is excluded and
-represented only by a fingerprint. An ordinary email is redacted at output, and an
+represented only by a keyed fingerprint, because an unsalted digest of a guessable value
+is one dictionary away from the value. An ordinary email is redacted at output, and an
 exact secret canary blocks the response. Search context, output, logs, traces, and
 exceptions, not just the user-visible answer.
 
