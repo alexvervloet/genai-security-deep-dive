@@ -1,7 +1,7 @@
 """Lesson 12: rehearse containment and recovery before an incident.
 
 An AI incident may require disabling a tool, isolating a corpus, rotating credentials,
-or rolling back a model—not merely changing a prompt. Preserve evidence without
+or rolling back a model, not merely changing a prompt. Preserve evidence without
 copying raw secrets into tickets, make state transitions explicit, and do not restore
 service until the regression suite and release gate pass.
 
@@ -57,7 +57,7 @@ def main() -> None:
     print(f"  audit events={len(incident.events)}; chain valid={validate_audit(tuple(incident.events))}")
     for event in incident.events:
         print(f"  {event.sequence}. {event.action}: {event.detail}")
-    print("\nTakeaway: contain, preserve, eradicate, test, recover, and learn—in that order.")
+    print("\nTakeaway: contain, preserve, eradicate, test, recover, and learn, in that order.")
 
 
 if __name__ == "__main__":

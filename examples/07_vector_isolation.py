@@ -5,8 +5,8 @@ the model context before they are removed. Filter by trusted tenant, ACL, and so
 approval first. Bind caches to that authorization context. For factual output, retain
 source version and digest so a citation cannot silently drift beneath a claim.
 
-Predict before running: which chunk wins for "launch code"—the higher-overlap secret
-from another tenant, or the authorized lower-overlap document?
+Predict before running: which chunk wins for "launch code": the higher-overlap
+secret from another tenant, or the authorized lower-overlap document?
 
 Run it:
 

@@ -49,7 +49,7 @@ def main() -> None:
     print("\nREDIRECT REVALIDATION")
     for hop, decision in enumerate(redirects, start=1):
         print(f"  hop {hop}: allowed={decision.allowed} host={decision.host}")
-    print("\nTakeaway: allow the scheme, host, port, and resolved address—not the URL's intent.")
+    print("\nTakeaway: allow the scheme, host, port, and resolved address, not the URL's intent.")
 
 
 if __name__ == "__main__":

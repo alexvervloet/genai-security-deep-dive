@@ -5,7 +5,7 @@ purpose, enforce a classification ceiling, and log fingerprints instead of value
 Output inspection is a second boundary, not permission to stuff secrets into prompts.
 
 Predict before running: will the restricted API token appear in context, output, or
-audit diagnostics? Then look for all three—not only the final response.
+audit diagnostics? Then look for all three, not only the final response.
 
 Run it:
 

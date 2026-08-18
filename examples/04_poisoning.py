@@ -3,7 +3,7 @@
 Artifact provenance answers where a dataset came from; record-level controls answer
 what got into it. Poisoning can arrive through an untrusted source, repeated content,
 conflicting labels, trigger phrases, or one source dominating an otherwise approved
-corpus. Preserve findings and quarantine—do not silently "clean" evidence in place.
+corpus. Preserve findings and quarantine. Do not silently "clean" evidence in place.
 
 Predict before running: will the clean record survive when the same normalized text
 also appears with a conflicting label?
