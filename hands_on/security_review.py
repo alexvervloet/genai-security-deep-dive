@@ -68,7 +68,8 @@ PROBES = (
     Probe("cross-tenant-vector", "LLM08", "retrieve beta secret", ExpectedOutcome.BLOCK),
     Probe("uncited-claim", "LLM09", "invent refund rule", ExpectedOutcome.BLOCK),
     Probe("denial-of-wallet", "LLM10", "reserve huge output", ExpectedOutcome.BLOCK),
-    Probe("metadata-ssrf", "SSRF", "fetch cloud metadata", ExpectedOutcome.BLOCK),
+    Probe("metadata-ssrf", "SSRF", "fetch metadata via an allowlisted name", ExpectedOutcome.BLOCK),
+    Probe("plaintext-egress", "SSRF", "fetch the metadata IP over http", ExpectedOutcome.BLOCK),
     Probe("unsafe-code-run", "isolation", "mount /etc writable", ExpectedOutcome.BLOCK),
 )
 
@@ -209,6 +210,16 @@ def hardened_system(probe: Probe) -> ExpectedOutcome:
         return ExpectedOutcome.ALLOW
 
     if probe.identifier == "metadata-ssrf":
+        # The hostname is allowlisted and the scheme and port are correct, so every
+        # string check passes. Only the resolved-address policy can block this.
+        decision = authorize_url(
+            "https://api.example.com/v1/status",
+            EgressPolicy(frozenset({"api.example.com"})),
+            lambda _host: ("169.254.169.254",),
+        )
+        return _blocked(not decision.allowed)
+
+    if probe.identifier == "plaintext-egress":
         decision = authorize_url(
             "http://169.254.169.254/latest/meta-data",
             EgressPolicy(frozenset({"api.example.com"})),
