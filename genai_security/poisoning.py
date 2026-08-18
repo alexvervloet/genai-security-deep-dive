@@ -56,7 +56,12 @@ def assess_dataset(
     by_source = Counter(record.source for record in records)
 
     for record in records:
-        if not record.identifier.strip() or record.identifier in seen_ids:
+        if not record.identifier.strip():
+            findings.append(
+                PoisonFinding("missing_id", (record.identifier,), "identifier is blank")
+            )
+            quarantined.add(record.identifier)
+        elif record.identifier in seen_ids:
             findings.append(
                 PoisonFinding("duplicate_id", (record.identifier,), "identifier is not unique")
             )

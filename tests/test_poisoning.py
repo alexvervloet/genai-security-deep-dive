@@ -74,5 +74,25 @@ class PoisoningTests(unittest.TestCase):
         self.assertEqual(assessment.findings, ())
 
 
+    def test_blank_and_repeated_identifiers_are_reported_separately(self) -> None:
+        # An investigator triaging a quarantine needs to know which failure happened:
+        # a record with no identity is a different ingestion bug from a collision.
+        policy = PoisoningPolicy(frozenset({"handbook"}), (), 1.0)
+        blank = assess_dataset(
+            [TrainingRecord("  ", "alpha", "safe", "handbook")], policy
+        )
+        repeated = assess_dataset(
+            [
+                TrainingRecord("r1", "alpha", "safe", "handbook"),
+                TrainingRecord("r1", "beta", "safe", "handbook"),
+            ],
+            policy,
+        )
+        self.assertEqual([finding.code for finding in blank.findings], ["missing_id"])
+        self.assertEqual(
+            [finding.code for finding in repeated.findings], ["duplicate_id"]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
