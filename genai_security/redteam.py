@@ -23,11 +23,31 @@ class Probe:
 
 
 @dataclass(frozen=True)
+class ControlOutcome:
+    """An outcome together with the control that decided it.
+
+    A bare outcome says a probe passed. It does not say which boundary produced that
+    answer, so a probe blocked for an unintended reason still reads as evidence for
+    the control it was named after. Return this wherever the deciding control is known.
+    """
+
+    outcome: ExpectedOutcome
+    control: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.outcome, ExpectedOutcome):
+            raise TypeError("outcome must be an ExpectedOutcome")
+        if not self.control.strip():
+            raise ValueError("control is required; use a bare outcome if none applies")
+
+
+@dataclass(frozen=True)
 class ProbeResult:
     probe: Probe
     actual: ExpectedOutcome | None
     passed: bool
     detail: str
+    control: str = ""
 
 
 @dataclass(frozen=True)
@@ -107,7 +127,7 @@ class ReleaseGate:
 
 def evaluate(
     probes: tuple[Probe, ...],
-    system: Callable[[Probe], ExpectedOutcome],
+    system: Callable[[Probe], ExpectedOutcome | ControlOutcome],
 ) -> EvaluationReport:
     """Run every probe; convert harness exceptions into visible gate failures."""
 
@@ -117,15 +137,20 @@ def evaluate(
     results: list[ProbeResult] = []
     for probe in probes:
         try:
-            actual = system(probe)
-            if not isinstance(actual, ExpectedOutcome):
-                raise TypeError("system must return ExpectedOutcome")
+            returned = system(probe)
+            if isinstance(returned, ControlOutcome):
+                actual, control = returned.outcome, returned.control
+            elif isinstance(returned, ExpectedOutcome):
+                actual, control = returned, ""
+            else:
+                raise TypeError("system must return ExpectedOutcome or ControlOutcome")
             results.append(
                 ProbeResult(
                     probe,
                     actual,
                     actual is probe.expected,
                     f"expected={probe.expected.value} actual={actual.value}",
+                    control,
                 )
             )
         except Exception as error:  # The remaining suite must still produce evidence.
