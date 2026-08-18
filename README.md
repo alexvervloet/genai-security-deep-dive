@@ -236,8 +236,9 @@ python examples/12_incident_response.py
 
 Recovery directly after detection is rejected. The exercised path preserves a digest,
 contains, records root cause and regression, passes the gate, recovers, and closes with
-an owner. Hash chaining detects changed metadata; production still needs restricted,
-durable, append-only evidence storage.
+an owner. Hash chaining detects changed metadata but not a deleted tail: the run shows a
+truncated log verifying cleanly until it is checked against an anchored head. Production
+still needs restricted, durable, append-only evidence storage.
 
 ## Hands-on capstone
 

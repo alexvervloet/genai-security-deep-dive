@@ -58,7 +58,19 @@ def _event_hash(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def validate_audit(events: tuple[AuditEvent, ...]) -> bool:
+def validate_audit(
+    events: tuple[AuditEvent, ...], *, expected_head: str | None = None
+) -> bool:
+    """Check a chain, and optionally that it still ends where it used to.
+
+    Chaining detects a changed or inserted event: every later hash depends on it. It
+    cannot detect a removed tail, because any prefix of a valid chain is itself a
+    valid chain, so an attacker who deletes the last events leaves nothing to catch.
+    Passing ``expected_head`` closes that, provided the head was recorded somewhere
+    the attacker does not control: a monitoring system, a trusted timestamp, or a
+    separate append-only store. Retaining it next to the log proves nothing.
+    """
+
     previous_hash = "GENESIS"
     for expected_sequence, event in enumerate(events, start=1):
         if event.sequence != expected_sequence or event.previous_hash != previous_hash:
@@ -73,6 +85,8 @@ def validate_audit(events: tuple[AuditEvent, ...]) -> bool:
         if event.event_hash != expected_hash:
             return False
         previous_hash = event.event_hash
+    if expected_head is not None and previous_hash != expected_head:
+        return False
     return True
 
 
@@ -163,6 +177,12 @@ class Incident:
         self.state = IncidentState.CLOSED
         self._append("closed", f"postmortem={postmortem}; owner={owner}")
         return True
+
+    @property
+    def head_hash(self) -> str:
+        """The current end of the chain, for anchoring outside this object."""
+
+        return self.events[-1].event_hash if self.events else "GENESIS"
 
     def _claim(self, operation_key: str) -> bool:
         if not operation_key.strip():

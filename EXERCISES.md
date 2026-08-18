@@ -171,6 +171,8 @@ Acceptance criteria:
 - The incident cannot skip lifecycle states.
 - Evidence metadata contains a digest and size, not raw customer data.
 - Tampering with an earlier audit event invalidates the chain.
+- Deleting the final events does not, until the head hash is anchored outside
+  the log and checked against it.
 - Recovery is impossible while the security release gate fails.
 - The postmortem names an owner and a systemic change, not "be more careful."
 

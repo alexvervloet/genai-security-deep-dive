@@ -356,9 +356,16 @@ and release gates, recover gradually, and close with owned systemic actions. Rec
 before a passing gate recreates the incident.
 
 Hash chaining makes changed audit metadata detectable; it does not make storage
-immutable. Production evidence needs access control, retention, legal/privacy policy,
-trusted timestamps, and durable append-only storage. Do not copy raw customer secrets
-into a ticket merely to prove a leak occurred.
+immutable. It also has one specific blind spot worth knowing by name: a chain detects
+a modified or inserted event, because every later hash depends on it, but it cannot
+detect a deleted tail. Any prefix of a valid chain is itself a valid chain, so an
+attacker who truncates the log leaves a record that verifies cleanly. Anchoring the
+head hash somewhere they do not control, a monitoring system, a trusted timestamp, or
+a separate append-only store, is what turns truncation back into a detectable event.
+
+Production evidence needs access control, retention, legal/privacy policy, trusted
+timestamps, and durable append-only storage. Do not copy raw customer secrets into a
+ticket merely to prove a leak occurred.
 
 ## 20.16 Secure development lifecycle
 

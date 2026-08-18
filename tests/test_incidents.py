@@ -71,5 +71,20 @@ class IncidentTests(unittest.TestCase):
         self.assertFalse(validate_audit(tuple(events)))
 
 
+    def test_deleting_the_tail_needs_an_anchored_head_to_detect(self) -> None:
+        # Any prefix of a valid chain is a valid chain, so chaining alone cannot see
+        # its own last events removed. The head recorded elsewhere is what does.
+        self.incident.contain("contain-1", "disable affected retrieval index")
+        self.incident.eradicate("eradicate-1", "bad filter", "test_filter")
+        head = self.incident.head_hash
+        truncated = tuple(self.incident.events[:-2])
+
+        self.assertTrue(validate_audit(truncated))
+        self.assertFalse(validate_audit(truncated, expected_head=head))
+        self.assertTrue(
+            validate_audit(tuple(self.incident.events), expected_head=head)
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
