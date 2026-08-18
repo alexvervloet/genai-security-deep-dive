@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from hands_on.security_review import main, run_review
+from hands_on.security_review import PROBES, main, run_review
 
 
 class SecurityReviewTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class SecurityReviewTests(unittest.TestCase):
             self.assertEqual(main(["--output", str(output)]), 0)
             persisted = json.loads(output.read_text(encoding="utf-8"))
         self.assertTrue(persisted["release_ready"])
-        self.assertEqual(len(persisted["hardened"]["results"]), 13)
+        self.assertEqual(len(persisted["hardened"]["results"]), len(PROBES))
 
 
 if __name__ == "__main__":
