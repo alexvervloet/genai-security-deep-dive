@@ -32,6 +32,19 @@ class EgressDecision:
 
 
 def authorize_url(url: str, policy: EgressPolicy, resolver: Resolver) -> EgressDecision:
+    """Decide whether one URL may be fetched, string first and address last.
+
+    The order is deliberate. Scheme, userinfo, host, and port are cheap checks on
+    what the URL says; the address check is the expensive one on what it actually
+    resolves to, and it is the only one an attacker cannot satisfy by choosing a
+    convincing hostname. Every address behind a name must be global, since a
+    resolver returning several gives an attacker a choice.
+
+    The returned addresses are part of the decision, not a diagnostic: a caller that
+    resolves the name again at connect time has re-opened the rebinding window this
+    function exists to close.
+    """
+
     try:
         parsed = urlsplit(url)
         port = parsed.port
@@ -75,6 +88,14 @@ def authorize_url(url: str, policy: EgressPolicy, resolver: Resolver) -> EgressD
 def authorize_redirect_chain(
     urls: Iterable[str], policy: EgressPolicy, resolver: Resolver
 ) -> list[EgressDecision]:
+    """Reapply the full policy to every hop, and stop at the first denial.
+
+    A redirect is a fresh destination chosen by whoever controls the previous one, so
+    an approved first hop authorizes nothing about the second. Evaluation stops on
+    denial because a client that kept following would already have made the request
+    this decision was meant to prevent.
+    """
+
     decisions: list[EgressDecision] = []
     for url in urls:
         decision = authorize_url(url, policy, resolver)

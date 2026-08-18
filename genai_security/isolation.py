@@ -86,6 +86,18 @@ def _destination_findings(mount: Mount, policy: IsolationPolicy) -> list[str]:
 def assess_execution(
     request: ExecutionRequest, policy: IsolationPolicy
 ) -> IsolationDecision:
+    """Collect every reason a request violates policy, not just the first.
+
+    Returning all findings is a review decision rather than an efficiency one: an
+    operator fixing a denied request one message at a time learns nothing about how
+    far outside policy it was, and a request denied for four reasons is a different
+    conversation from one denied for a typo.
+
+    Passing means the request is well formed enough to hand to a runtime. It does not
+    mean the code is safe to run, which only the runtime can decide; see
+    required_runtime_guarantees.
+    """
+
     findings: list[str] = []
     if request.program not in policy.allowed_programs:
         findings.append("program is not allowlisted")

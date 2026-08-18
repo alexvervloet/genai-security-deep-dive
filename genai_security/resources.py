@@ -72,6 +72,18 @@ class RequestBudget:
         self._reservations: set[str] = set()
 
     def reserve(self, reservation_id: str, charge: ResourceCharge) -> bool:
+        """Claim worst-case cost before the work, atomically and once per id.
+
+        Called before an external effect, with the most it could cost rather than
+        what it turned out to cost. Charging afterwards means two branches can both
+        see budget remaining and both spend it.
+
+        Either every counter moves or none does: the limit check completes before any
+        mutation, so a rejected reservation leaves the budget exactly as it was.
+        Returns True when the charge was applied and False when this reservation id
+        was already counted, which makes a retried step safe to replay.
+        """
+
         if not reservation_id.strip():
             raise ValueError("reservation_id is required for replay safety")
         if reservation_id in self._reservations:

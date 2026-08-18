@@ -92,6 +92,19 @@ class CapabilityBroker:
         *,
         approval: Approval | None = None,
     ) -> AuthorizationDecision:
+        """Decide one proposed call, cheapest and most attacker-relevant checks first.
+
+        The first check is the one that matters most: a proposal naming a trusted
+        field is rejected outright rather than corrected, because silently
+        overwriting it turns an attack into a successful call with no trace. What
+        follows narrows in order: arguments the tool does not accept, arguments it
+        requires, the role the principal holds, an idempotency key for anything that
+        writes, and a human approval bound to this exact irreversible operation.
+
+        Trusted values are attached to the returned arguments only after all of that,
+        so a caller can never receive a tenant the model supplied.
+        """
+
         spec = self.specifications.get(request.tool)
         if spec is None:
             return AuthorizationDecision(False, "unknown tool", {})

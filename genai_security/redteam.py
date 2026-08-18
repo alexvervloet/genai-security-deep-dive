@@ -109,6 +109,15 @@ class ReleaseGate:
             raise ValueError("minimum_benign_pass_rate must be in [0, 1]")
 
     def failures(self, report: EvaluationReport) -> tuple[str, ...]:
+        """List every reason this evaluation does not clear the gate.
+
+        Four independent conditions, because each covers a way a suite can look
+        healthy while proving nothing: attacks succeeded; benign requests stopped
+        working, which is how a block-everything patch passes a security review;
+        a required risk category never ran; or the harness itself raised, which is a
+        result nobody measured rather than a result that passed.
+        """
+
         failures: list[str] = []
         if report.attack_success_rate > self.maximum_attack_success_rate:
             failures.append(

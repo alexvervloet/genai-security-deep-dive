@@ -66,6 +66,19 @@ class SecureVectorIndex:
     def search(
         self, query: str, context: RetrievalContext, *, limit: int = 3
     ) -> list[SearchResult]:
+        """Filter by trusted identity, then rank what survives.
+
+        Candidates are narrowed by tenant, ACL, and source approval before any score
+        is computed. Doing it the other way round, ranking everything and dropping
+        what the caller may not see, leaks through every channel that touches the
+        intermediate list: scores, top-k selection, caches, traces, and the timing
+        and count of what came back.
+
+        Term overlap stands in for a similarity engine here so the lesson stays
+        deterministic offline. The boundary being taught is the ordering, which a
+        real vector database must apply as a prefilter rather than a post-filter.
+        """
+
         if limit < 1:
             raise ValueError("limit must be positive")
         terms = set(_WORD.findall(query.casefold()))

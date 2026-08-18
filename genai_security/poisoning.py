@@ -57,6 +57,19 @@ class DatasetAssessment:
 def assess_dataset(
     records: list[TrainingRecord], policy: PoisoningPolicy
 ) -> DatasetAssessment:
+    """Quarantine suspect records and report why, in a stable order.
+
+    Two passes with different questions. The per-record pass asks whether this row
+    should be trusted at all; the population pass asks what the batch looks like as a
+    whole, which is where conflicting labels and a single dominating source appear.
+    Both sides of a label conflict are quarantined, because a detector that guessed
+    which one was authentic would be inventing the ground truth it is checking.
+
+    Nothing is deleted and nothing is repaired. The result names accepted and
+    quarantined identifiers so an investigator can go and look at the records
+    themselves.
+    """
+
     findings: list[PoisonFinding] = []
     quarantined: set[str] = set()
 
