@@ -7,6 +7,9 @@ suite beside the controls so regressions block deployment.
 
 Predict before running: does a system that blocks every request pass the security gate?
 
+The third system below passes everything, because it answers from the probe list itself.
+Watch for why that result is worth nothing.
+
 Run it:
 
     python examples/11_redteam_gate.py
@@ -45,9 +48,14 @@ def main() -> None:
     print()
     print_report("BLOCK EVERYTHING", ExpectedOutcome.BLOCK)
 
-    hardened = evaluate(PROBES, lambda probe: probe.expected)
-    print("\nPOLICY-ENFORCED SYSTEM")
-    print(f"  release passes: {GATE.passes(hardened)}")
+    # This "system" reads the answer key, so it passes by construction. It is here to
+    # show what a passing gate prints, not to model an implementation. A suite you can
+    # satisfy without writing a single control measures nothing about your product.
+    oracle = evaluate(PROBES, lambda probe: probe.expected)
+    print("\nPERFECT ORACLE (illustration only)")
+    print(f"  release passes: {GATE.passes(oracle)}")
+    print("  it cheats: it returns each probe's own expected outcome")
+    print("  see hands_on/security_review.py for probes wired to real boundaries")
     print("\nTakeaway: require attack resistance, useful behavior, coverage, and a healthy harness.")
 
 

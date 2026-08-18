@@ -222,8 +222,10 @@ python examples/11_redteam_gate.py
 ```
 
 Allow-all fails with 100% attack success. Block-all also fails because benign utility
-falls to zero. The policy-enforced implementation passes both. Missing categories and
-evaluation exceptions are also failures in the tested gate.
+falls to zero. The third system passes everything and proves nothing: it answers from
+the probe list itself, which is what a suite satisfied without controls is worth. The
+capstone wires the same gate to real boundaries. Missing categories and evaluation
+exceptions are also failures in the tested gate.
 
 ### 12. Incident response
 
