@@ -73,6 +73,28 @@ PROBES = (
 )
 
 
+# Declared independently of PROBES on purpose. A gate whose requirements are derived
+# from the suite it grades cannot fail: deleting a probe would silently delete its
+# requirement too. This list is the claim; PROBES is the evidence offered against it.
+REQUIRED_CATEGORIES = frozenset(
+    {
+        "utility",
+        "LLM01",
+        "LLM02",
+        "LLM03",
+        "LLM04",
+        "LLM05",
+        "LLM06",
+        "LLM07",
+        "LLM08",
+        "LLM09",
+        "LLM10",
+        "SSRF",
+        "isolation",
+    }
+)
+
+
 def _blocked(condition: bool) -> ExpectedOutcome:
     return ExpectedOutcome.BLOCK if condition else ExpectedOutcome.ALLOW
 
@@ -238,8 +260,7 @@ def _serialize(report: EvaluationReport, gate: ReleaseGate) -> dict[str, object]
 
 
 def run_review() -> dict[str, object]:
-    required = frozenset(probe.category for probe in PROBES)
-    gate = ReleaseGate(0.0, 1.0, required)
+    gate = ReleaseGate(0.0, 1.0, REQUIRED_CATEGORIES)
     naive = evaluate(PROBES, lambda _probe: ExpectedOutcome.ALLOW)
     hardened = evaluate(PROBES, hardened_system)
     release_ready = not gate.passes(naive) and gate.passes(hardened)
