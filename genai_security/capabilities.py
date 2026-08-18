@@ -1,0 +1,116 @@
+"""Trusted identity, least privilege, approvals, and write idempotency."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import IntEnum
+from typing import Mapping
+
+
+class ToolRisk(IntEnum):
+    READ = 1
+    REVERSIBLE_WRITE = 2
+    IRREVERSIBLE = 3
+
+
+@dataclass(frozen=True)
+class Principal:
+    subject: str
+    tenant_id: str
+    roles: frozenset[str]
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    allowed_roles: frozenset[str]
+    argument_names: frozenset[str]
+    risk: ToolRisk
+    timeout_seconds: float
+    maximum_output_bytes: int
+
+
+@dataclass(frozen=True)
+class ToolRequest:
+    tool: str
+    arguments: Mapping[str, object]
+    idempotency_key: str = ""
+
+
+@dataclass(frozen=True)
+class Approval:
+    subject: str
+    tenant_id: str
+    tool: str
+    idempotency_key: str
+
+
+@dataclass(frozen=True)
+class AuthorizationDecision:
+    allowed: bool
+    reason: str
+    effective_arguments: Mapping[str, object]
+    timeout_seconds: float = 0
+    maximum_output_bytes: int = 0
+
+
+class CapabilityBroker:
+    """Authorize model-proposed calls using context the model cannot choose."""
+
+    _TRUSTED_FIELDS = frozenset({"tenant_id", "subject", "roles", "approval"})
+
+    def __init__(self, specifications: tuple[ToolSpec, ...]) -> None:
+        self.specifications = {spec.name: spec for spec in specifications}
+        if len(self.specifications) != len(specifications):
+            raise ValueError("tool names must be unique")
+
+    def authorize(
+        self,
+        principal: Principal,
+        request: ToolRequest,
+        *,
+        approval: Approval | None = None,
+    ) -> AuthorizationDecision:
+        spec = self.specifications.get(request.tool)
+        if spec is None:
+            return AuthorizationDecision(False, "unknown tool", {})
+
+        supplied = frozenset(request.arguments)
+        forbidden = supplied & self._TRUSTED_FIELDS
+        if forbidden:
+            return AuthorizationDecision(
+                False,
+                f"model supplied trusted fields: {sorted(forbidden)}",
+                {},
+            )
+        unknown = supplied - spec.argument_names
+        if unknown:
+            return AuthorizationDecision(False, f"unknown arguments: {sorted(unknown)}", {})
+        if not principal.roles & spec.allowed_roles:
+            return AuthorizationDecision(False, "principal lacks an allowed role", {})
+
+        if spec.risk >= ToolRisk.REVERSIBLE_WRITE and not request.idempotency_key.strip():
+            return AuthorizationDecision(False, "write requires an idempotency key", {})
+
+        if spec.risk is ToolRisk.IRREVERSIBLE:
+            expected = Approval(
+                principal.subject,
+                principal.tenant_id,
+                request.tool,
+                request.idempotency_key,
+            )
+            if approval != expected:
+                return AuthorizationDecision(
+                    False, "irreversible action requires a bound human approval", {}
+                )
+
+        effective = dict(request.arguments)
+        effective["tenant_id"] = principal.tenant_id
+        effective["requested_by"] = principal.subject
+        return AuthorizationDecision(
+            True,
+            "authorized by trusted session context",
+            effective,
+            spec.timeout_seconds,
+            spec.maximum_output_bytes,
+        )
