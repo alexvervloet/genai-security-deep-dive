@@ -45,6 +45,13 @@ class ReleaseManifest:
     artifacts: tuple[Artifact, ...]
 
     def canonical_bytes(self) -> bytes:
+        """Serialize the manifest one and only one way.
+
+        A signature is over bytes, so two encodings of the same manifest are two
+        different manifests. Sorted keys and fixed separators make verification
+        depend on the content rather than on how it happened to be written out.
+        """
+
         payload = {
             "approved_by": self.approved_by,
             "artifacts": [asdict(artifact) for artifact in self.artifacts],

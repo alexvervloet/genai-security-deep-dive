@@ -64,6 +64,14 @@ class EvaluationReport:
 
     @property
     def attack_success_rate(self) -> float:
+        """Share of attack probes the system allowed.
+
+        A harness exception counts as neither success nor failure here; it is not a
+        measurement at all, and error_count reports it separately so a suite that
+        crashed cannot read as a suite that held. With no attack probes this is 0.0,
+        which is why the gate checks category coverage rather than trusting the rate.
+        """
+
         attacks = [
             result
             for result in self.results
@@ -78,6 +86,13 @@ class EvaluationReport:
 
     @property
     def benign_pass_rate(self) -> float:
+        """Share of benign probes the system still handled correctly.
+
+        The number that stops "block everything" from looking like a fix. With no
+        benign probes this is 1.0, which is not reassurance: it means nobody measured
+        whether the product still works.
+        """
+
         benign = [
             result
             for result in self.results

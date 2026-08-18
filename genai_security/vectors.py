@@ -55,6 +55,14 @@ class SecureVectorIndex:
         self._chunks: list[VectorChunk] = []
 
     def add(self, chunk: VectorChunk) -> None:
+        """Admit a chunk, rejecting a reused id within the same tenant.
+
+        Ingestion is a boundary too. Identifiers are unique per tenant rather than
+        globally, so two tenants can hold documents with the same natural id, but a
+        second chunk claiming an id already used inside one tenant is refused rather
+        than allowed to shadow the first.
+        """
+
         if any(
             existing.tenant_id == chunk.tenant_id
             and existing.chunk_id == chunk.chunk_id
