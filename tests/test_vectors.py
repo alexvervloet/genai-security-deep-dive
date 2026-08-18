@@ -97,5 +97,14 @@ class VectorSecurityTests(unittest.TestCase):
         self.assertEqual(len({base, changed_tenant, changed_acl, changed_corpus}), 4)
 
 
+    def test_cache_key_cannot_be_confused_by_a_principal_containing_a_separator(self) -> None:
+        one_group = RetrievalContext("acme", frozenset({"group:a,group:b"}))
+        two_groups = RetrievalContext("acme", frozenset({"group:a", "group:b"}))
+        self.assertNotEqual(
+            retrieval_cache_key("q", one_group, corpus_version="v1"),
+            retrieval_cache_key("q", two_groups, corpus_version="v1"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

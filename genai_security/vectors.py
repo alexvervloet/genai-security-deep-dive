@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import json
 import re
 
 
@@ -96,12 +97,17 @@ def retrieval_cache_key(
 ) -> str:
     """Bind cached retrieval to authorization and corpus state."""
 
-    material = "\0".join(
-        (
+    # Serialized as structure rather than joined text. Flattening the principals into
+    # one delimited string makes {"a,b"} and {"a", "b"} produce the same key, which is
+    # a cache hit across two different authorization contexts.
+    material = json.dumps(
+        [
             context.tenant_id,
-            ",".join(sorted(context.principals)),
+            sorted(context.principals),
             corpus_version,
             " ".join(query.casefold().split()),
-        )
+        ],
+        separators=(",", ":"),
+        ensure_ascii=True,
     )
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
