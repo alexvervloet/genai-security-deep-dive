@@ -187,10 +187,12 @@ evaluation.
 python examples/08_egress_and_ssrf.py
 ```
 
-An allowlisted name with a global address passes. The same name resolving to loopback,
-a metadata URL, and a redirect to an unapproved host all fail. The lesson opens no
-socket. A production client must connect to the exact checked address so a second DNS
-lookup cannot rebind it.
+Three identical URLs with three different DNS answers. The allowlisted name passes with
+a global address and fails when the same name resolves to loopback or to the cloud
+metadata address, which no check on the URL string could catch. A plaintext metadata URL
+fails earlier, at the scheme, before any lookup. A redirect to an unapproved host fails
+too. The lesson opens no socket. A production client must connect to the exact checked
+address so a second DNS lookup cannot rebind it.
 
 ### 9. Generated-code isolation
 
