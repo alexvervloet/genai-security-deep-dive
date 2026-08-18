@@ -69,6 +69,14 @@ class ReleaseManifest:
         return hmac.compare_digest(self.sign_for_demo(key), signature)
 
     def verify_payloads(self, payloads: Mapping[str, bytes]) -> list[str]:
+        """Compare what is being deployed against what was approved, both ways.
+
+        Missing and altered artifacts are the obvious half. The other half is the
+        unapproved artifact nobody listed: a deployment carrying an extra prompt or
+        adapter is as much a supply-chain failure as one carrying a changed digest,
+        and only an exact comparison in both directions catches it.
+        """
+
         findings: list[str] = []
         expected_names = {artifact.name for artifact in self.artifacts}
         for artifact in self.artifacts:
@@ -88,6 +96,15 @@ class ProvenancePolicy:
     required_kinds: frozenset[str]
 
     def evaluate(self, manifest: ReleaseManifest) -> list[str]:
+        """Check the manifest as a claim about the release, before any bytes.
+
+        Three questions this asks that a digest cannot: whether every kind of
+        artifact the release requires is actually present, whether each came from an
+        approved source, and whether any version is a moving target. A tag like
+        `latest` verifies perfectly today and resolves to something else tomorrow,
+        which is the failure mode a checksum is least able to see.
+        """
+
         findings: list[str] = []
         present_kinds = {artifact.kind for artifact in manifest.artifacts}
         for missing in sorted(self.required_kinds - present_kinds):

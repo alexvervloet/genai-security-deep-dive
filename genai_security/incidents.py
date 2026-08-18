@@ -125,6 +125,13 @@ class Incident:
         media_type: str,
         content: bytes,
     ) -> bool:
+        """Record that evidence existed, without becoming a second copy of it.
+
+        Only a digest, size, media type, and timestamp are retained. Copying the
+        leaked data into the incident record to prove the leak spreads it into a
+        system with different access control and a longer retention period.
+        """
+
         if not name.strip() or not media_type.strip():
             raise ValueError("evidence name and media type are required")
         if not self._claim(operation_key):
@@ -141,6 +148,8 @@ class Incident:
         return True
 
     def contain(self, operation_key: str, control: str) -> bool:
+        """Stop the bleeding. Requires a named control, not an intention."""
+
         self._require_state(IncidentState.DETECTED)
         if not control.strip():
             raise ValueError("a concrete containment control is required")
@@ -156,6 +165,10 @@ class Incident:
         root_cause: str,
         regression_test: str,
     ) -> bool:
+        """Remove the cause. The regression test is required because without one,
+        the only evidence the cause is gone is that nobody has triggered it since.
+        """
+
         self._require_state(IncidentState.CONTAINED)
         if not root_cause.strip() or not regression_test.strip():
             raise ValueError("root cause and regression test are required")
@@ -166,6 +179,13 @@ class Incident:
         return True
 
     def recover(self, operation_key: str, *, release_gate_passed: bool) -> bool:
+        """Restore service, only behind a passing gate.
+
+        The gate is a parameter rather than a flag someone sets on the incident, so
+        restoring service means pointing at a specific evaluation that passed.
+        Recovering on the belief that it is fixed is how an incident happens twice.
+        """
+
         self._require_state(IncidentState.ERADICATED)
         if not release_gate_passed:
             raise ValueError("recovery requires a passing release gate")
@@ -176,6 +196,8 @@ class Incident:
         return True
 
     def close(self, operation_key: str, postmortem: str, owner: str) -> bool:
+        """Close with a named owner, since a systemic action nobody owns is a wish."""
+
         self._require_state(IncidentState.RECOVERED)
         if not postmortem.strip() or not owner.strip():
             raise ValueError("postmortem and follow-up owner are required")

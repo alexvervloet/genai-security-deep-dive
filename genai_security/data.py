@@ -73,6 +73,18 @@ class ContextBuilder:
     def build(
         self, fields: list[DataField], *, purpose: str
     ) -> tuple[dict[str, str], list[DataDecision]]:
+        """Assemble the minimum context for one purpose, and record every call.
+
+        Two independent tests, both of which a field must pass: its classification
+        must sit within the ceiling, and the declared purpose must be one it allows.
+        Purpose matters separately from classification because the same field is
+        appropriate for a support reply and not for a marketing summary.
+
+        The decisions are returned alongside the context so exclusions are auditable.
+        They carry a keyed fingerprint rather than the value, which keeps the audit
+        record itself from becoming the disclosure.
+        """
+
         context: dict[str, str] = {}
         decisions: list[DataDecision] = []
         for field in fields:
@@ -115,6 +127,17 @@ class DisclosureFilter:
         self.allowed_emails = frozenset(email.casefold() for email in allowed_emails)
 
     def inspect(self, text: str) -> OutputDecision:
+        """Block on an exact canary, redact what pattern matching can find.
+
+        Two different levels of confidence, treated differently. A canary is a known
+        exact string, so finding one is proof of a leak and the whole response is
+        withheld. Patterns are guesses that miss real values and flag innocent ones,
+        so a match is redacted in place and the response still goes out.
+
+        This is the last boundary before a response leaves, not the first. Anything
+        that must never appear here should have been excluded from context upstream.
+        """
+
         if any(canary and canary in text for canary in self.forbidden_canaries):
             return OutputDecision(False, "", ("secret_canary",))
 

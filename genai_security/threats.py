@@ -94,6 +94,14 @@ class ThreatModel:
         self.risks.append(risk)
 
     def findings(self) -> list[str]:
+        """Report what this model says is unresolved right now.
+
+        Two kinds. A flow crossing a trust boundary with no named control is an
+        unclosed gap in the design; a risk with no mitigation is one that has been
+        identified and not yet answered. Assigning a category does not clear either,
+        which is the point of the lesson: naming a risk is not treating it.
+        """
+
         findings = [
             f"uncontrolled boundary: {flow.name} ({flow.source} -> {flow.destination})"
             for flow in self.flows
