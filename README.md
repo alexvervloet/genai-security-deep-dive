@@ -8,6 +8,15 @@ This course builds a small security control plane around a deterministic, offlin
 application. It starts with a threat model and ends with a release review that attacks the
 same system twice, naive and hardened, and emits evidence an engineer can inspect.
 
+> **About the attack material in this repo.** It ships deliberately vulnerable toy
+> systems, poisoned documents and datasets, SSRF targets, and a naive pipeline built to
+> lose so the hardened one has something to beat. That is the teaching method: attack the
+> same system twice and compare the evidence. All of it is offline, deterministic, and
+> aimed at code in this same repo, and every credential in it is invented. If a scanner
+> or a CodeQL run flags this repo, this is what it found. Details in
+> [SECURITY.md](https://github.com/alexvervloet/ai-engineering-deep-dive/blob/main/SECURITY.md).
+> Use these techniques on systems you own or are authorized to test.
+
 The one big idea:
 
 > **Treat the model as an untrusted principal, not a security boundary.**
