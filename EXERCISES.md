@@ -83,12 +83,26 @@ Try to reuse an approval for a different tenant, subject, tool, object, or idemp
 key. Strengthen the approval object if your new object identifier is not currently
 bound.
 
+Then do the harder half: take an approval that legitimately succeeded and submit the
+identical call again. Binding cannot help you here, because nothing about the second
+call is different.
+
 Acceptance criteria:
 
 - Only the exact approved operation passes.
 - A repeated write has one externally observable effect.
 - The model cannot place identity, roles, approval, or tenant into effective arguments.
 - Authorization policy failure denies the call and records why.
+- The same approval presented twice is refused the second time, and the reason
+  distinguishes a spent challenge from a mis-aimed one.
+- A challenge computed from the operation's visible fields is refused. Explain which
+  inputs the model can see, and why that makes any derived value worthless.
+- A challenge expires, and the expiry is enforced against an injected clock rather than
+  a sleep.
+
+Stretch: state which of these a caller-chosen idempotency key can provide on its own,
+and which it cannot. Then decide where the challenge should be spent: at the
+authorization decision, or after the effect succeeds. Both lose something.
 
 ## 7. Break a retrieval cache safely
 

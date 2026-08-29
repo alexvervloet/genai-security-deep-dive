@@ -253,6 +253,32 @@ argument schema, timeout, and maximum output. Require idempotency keys for write
 Irreversible operations should be rare, separately permissioned, and bound to a human
 approval containing subject, tenant, tool, object, and operation key.
 
+Binding is not freshness, and the distinction is easy to lose because both get called
+replay protection. An approval bound to one subject, tenant, tool, and object cannot be
+*aimed* somewhere else. It can still be presented again at the same target, and an
+agent that retries a failed step, resumes after a crash, or loops is a machine for
+producing exactly that. Binding answers "is this approval for this operation"; it never
+answers "has this approval already been spent". So an approval also needs a challenge:
+issued by trusted code from a CSPRNG, valid for a short window, and consumed on use.
+
+Two tokens, two jobs, and this is where systems conflate them:
+
+| | who issues it | what it guarantees | may it be predictable |
+|---|---|---|---|
+| idempotency key | the caller may choose it | a repeat is *recognised* | yes |
+| approval challenge | only the server | a repeat is *refused* | no, never |
+
+An idempotency key is not a nonce. It makes a duplicate submission converge on one
+effect, which is a correctness property. It does not stop an attacker producing the
+duplicate, which is the security property, and a value the model can see or compute is
+not a challenge at all. If a challenge is derived from the operation's own fields, every
+input to it is visible to the thing you are defending against.
+
+Spend the challenge at the authorization decision rather than after the effect
+succeeds. A crash between decision and effect then costs one re-approval, while the
+other ordering leaves a live single-use token after a failure, which is the state an
+attacker is most able to arrange.
+
 The [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/)
 extends the system view to goal hijacking, tool misuse, identity and privilege abuse,
 agent communication, memory, cascading failures, and rogue agents. These are reasons
@@ -450,6 +476,10 @@ secret and enforce disclosure policy at context and output boundaries.
 **"The model only calls tools from a schema."** A schema validates shape. Trusted code
 must authorize semantics against authenticated identity.
 
+**"The approval is bound to the operation, so it cannot be replayed."** Binding stops it
+being aimed elsewhere, not being presented twice at the same target. Add a server-issued
+single-use challenge with an expiry.
+
 **"We sanitize all model output."** There is no universal sanitizer. Parse and encode
 for each exact sink.
 
@@ -483,6 +513,7 @@ Before release, a senior engineer should be able to answer:
 - Which assets and trust boundaries exist, and who owns each high risk?
 - What can an attacker control if the next model output is arbitrary?
 - Which identity authorizes each effect, and can the model influence it?
+- Is every high-risk approval single-use and time-bounded, or only bound to a target?
 - What data is excluded from context, output, logs, and provider retention?
 - Which exact behavior artifacts were built and approved by which workflow?
 - How are poisoning, cross-tenant retrieval, detached citations, and stale caches tested?
