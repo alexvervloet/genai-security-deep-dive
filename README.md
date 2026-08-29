@@ -192,6 +192,15 @@ irreversible operation fails without approval and passes only with approval boun
 subject, tenant, tool, and idempotency key. The effective tenant and requester come from
 the trusted session.
 
+Then the read that every one of those controls allows. A support agent, in the right
+tenant, holding a role that genuinely grants customer reads, asks for a different
+customer's history. Well-formed arguments, no trusted field supplied, and a read owes no
+approval, so nothing above refuses it. Who is asking and on whose installation are two
+questions; about which person is a third, and a role is silent on it. The tool carries
+the record the request is about, read from the case rather than from the proposal, and
+the pivot is refused on what it names rather than quietly rewritten, because a corrected
+pivot returns data the caller asked for and leaves nothing to say an attempt happened.
+
 ### 7. Vector, cache, and claim isolation
 
 ```bash
