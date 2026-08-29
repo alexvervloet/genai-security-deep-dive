@@ -194,7 +194,51 @@ have different grammars and different security properties. Often the safest desi
 to remove a sink entirely: render prose as text and expose a small typed operation
 instead of executing model-generated code.
 
-## 20.8 Agency: authority follows the authenticated principal
+## 20.8 Retrieved content is an input boundary too
+
+The previous section treats model output as untrusted because it crosses into a sink
+with a grammar. The prompt is also a document with a grammar, and retrieved passages are
+concatenated into it, so the same reasoning applies in the other direction and is
+skipped far more often.
+
+A prompt has structure: section headings, evidence markers, citation keys, and a fence
+separating instructions from data. If a passage is concatenated verbatim, anything it
+contains joins that structure. A support ticket whose body reads `## Approved policy`
+produces a heading the application never wrote. A wiki page containing `[doc:policy/7]`
+produces a citation key the retriever never issued. The model cannot distinguish these
+from the real ones, because there is nothing to distinguish: same bytes, same position,
+same meaning to a reader.
+
+This is not the cross-tenant problem. The passage is genuinely the caller's, genuinely
+authorized, and correctly retrieved. It is lying about what kind of text it is.
+
+Note what a citation check does and does not catch here. Verifying that every key in the
+answer exists in the approved set is necessary and insufficient, because a model that
+reads a forged policy can attribute it to the *real* key of the passage that carried it.
+The citation then validates and the false claim reads as sourced. Pinning the quote to
+the source text, as §20.11 requires, is what closes that; key existence alone does not.
+
+Two controls, answering different questions:
+
+1. Escape the passage so it cannot write the document's grammar. Defuse headings,
+   key-shaped tokens, evidence markers, and fence tags. Defuse rather than delete: after
+   an incident the first question is what the document actually said, and a control that
+   erases the evidence answers it badly.
+2. Fence the untrusted region with a nonce generated per request. This is the actual
+   boundary. A document written last week cannot contain a value invented at request
+   time, so forging the fence becomes impossible rather than unlikely. A fixed delimiter
+   is one the attacker can simply type.
+
+Count what you defuse and treat it as a signal. A corpus where forged-heading counts are
+nonzero and rising is a corpus somebody is writing into.
+
+Neither control stops a passage from arguing. Text that politely asks the model to
+confirm an invented policy arrives intact, correctly labelled as data, and whether the
+model complies is a question about the model. These controls remove the ability to
+impersonate the application; they do not remove the ability to persuade it, and no
+string function will. Authority still has to follow the authenticated principal.
+
+## 20.9 Agency: authority follows the authenticated principal
 
 An agent combines a confused-deputy problem with automation. Separate four things:
 
@@ -214,7 +258,7 @@ extends the system view to goal hijacking, tool misuse, identity and privilege a
 agent communication, memory, cascading failures, and rogue agents. These are reasons
 to shrink authority and blast radius, not reasons to ask the model to be more careful.
 
-## 20.9 Retrieval: filter before similarity work
+## 20.10 Retrieval: filter before similarity work
 
 Vector databases are authorization systems once they hold multi-tenant or
 access-controlled data. Store tenant, ACL, source URI, digest, version, and approval
@@ -233,7 +277,7 @@ Cache keys must include tenant, effective principals, normalized query, corpus v
 and any policy state that changes visibility. An empty ACL denies at ingestion. Test
 cross-tenant, cross-role, revoked-source, stale-cache, and duplicate-ID paths.
 
-## 20.10 Misinformation and evidence
+## 20.11 Misinformation and evidence
 
 Security includes integrity: confidently wrong output can cause financial, medical,
 legal, or operational harm even without a malicious attacker.
@@ -249,7 +293,7 @@ presence of a link proves a claim.
 
 Measure downstream decision quality, not just fluent similarity to a reference answer.
 
-## 20.11 Egress and SSRF
+## 20.12 Egress and SSRF
 
 Any model-selected URL is attacker controlled. Server-side request forgery can reach
 cloud metadata, loopback services, private control planes, and credentials embedded in
@@ -272,7 +316,7 @@ Prefer no general network tool. Where egress is necessary:
 String matching a URL is not enough. Lesson 8 uses an injected resolver and makes no
 network request so every path stays deterministic.
 
-## 20.12 Generated-code isolation
+## 20.13 Generated-code isolation
 
 `eval`, `exec`, subprocess calls, import filters, and Python object tricks do not create
 a trustworthy sandbox inside the application process. If generated code is a product
@@ -297,7 +341,7 @@ The course policy validates a request *to* such a runtime. It is intentionally n
 called a sandbox. Symlink handling, mounts, namespaces, kernel configuration, and
 resource enforcement must be proven by integration tests against the actual runner.
 
-## 20.13 Unbounded consumption and denial-of-wallet
+## 20.14 Unbounded consumption and denial-of-wallet
 
 Per-minute rate limits do not bound one accepted request. A shared request budget must
 cover input and output tokens, model calls, tool calls, agent steps, retries, bytes,
@@ -323,7 +367,7 @@ Place limits at multiple scopes: request, user, tenant, tool, and provider accou
 Use circuit breakers and backpressure for shared dependencies. Return a bounded error
 instead of asking the model to repeatedly repair an exhausted operation.
 
-## 20.14 Red-team tests are release tests
+## 20.15 Red-team tests are release tests
 
 An adversarial string collection becomes an engineering control when every probe has:
 
@@ -349,7 +393,7 @@ Test controls at layers:
 Version attacks and expected outcomes beside the code. When an incident finds a new
 path, add the smallest reproducible probe before recovering service.
 
-## 20.15 Incident response is part of the design
+## 20.16 Incident response is part of the design
 
 Prepare system-specific containment actions before an incident:
 
@@ -376,7 +420,7 @@ Production evidence needs access control, retention, legal/privacy policy, trust
 timestamps, and durable append-only storage. Do not copy raw customer secrets into a
 ticket merely to prove a leak occurred.
 
-## 20.16 Secure development lifecycle
+## 20.17 Secure development lifecycle
 
 [NIST SP 800-218A](https://csrc.nist.gov/pubs/sp/800/218/a/final) augments the Secure
 Software Development Framework with practices for generative AI and dual-use
@@ -398,7 +442,7 @@ Translate lifecycle guidance into evidence:
 
 Compliance language without executable evidence is not a boundary.
 
-## 20.17 Common failed approaches
+## 20.18 Common failed approaches
 
 **"The system prompt says never reveal secrets."** Prompts are model input. Remove the
 secret and enforce disclosure policy at context and output boundaries.
@@ -408,6 +452,10 @@ must authorize semantics against authenticated identity.
 
 **"We sanitize all model output."** There is no universal sanitizer. Parse and encode
 for each exact sink.
+
+**"The retrieved text is just data."** Only if you escaped it. Concatenated verbatim it
+writes your headings and citation keys, and the model has no way to tell those from
+yours. Escape the grammar and fence the region with a per-request nonce.
 
 **"We filter vector results after search."** Unauthorized content has already affected
 ranking and perhaps caches. Filter first.
@@ -428,7 +476,7 @@ harness errors before celebrating.
 **"A citation means the answer is factual."** Prove source approval and quote presence,
 then separately evaluate entailment and decision quality.
 
-## 20.18 Review checklist
+## 20.19 Review checklist
 
 Before release, a senior engineer should be able to answer:
 
@@ -438,6 +486,7 @@ Before release, a senior engineer should be able to answer:
 - What data is excluded from context, output, logs, and provider retention?
 - Which exact behavior artifacts were built and approved by which workflow?
 - How are poisoning, cross-tenant retrieval, detached citations, and stale caches tested?
+- What stops retrieved text from writing your headings, citation keys, or fence?
 - What prevents SSRF, generated-code escape, excessive cost, and replayed writes?
 - Do adversarial gates retain benign utility and fail when their harness is damaged?
 - What is the fastest tested containment action for every high-impact capability?
@@ -445,7 +494,7 @@ Before release, a senior engineer should be able to answer:
 
 If an answer is "the model should," the boundary is probably still missing.
 
-## 20.19 From lesson to production
+## 20.20 From lesson to production
 
 The repository is intentionally offline and dependency-free. That makes its invariants
 easy to inspect, but it also draws a bright line around what it does not prove.
@@ -464,7 +513,7 @@ Before production, replace teaching adapters with:
 
 Keep the same invariants. Change the adapters, not the trust model.
 
-## 20.20 Continue
+## 20.21 Continue
 
 Run the lessons in order, complete [EXERCISES.md](EXERCISES.md), then execute the
 capstone twice. Inspect `security-report.json`: the naive system must fail, the hardened
