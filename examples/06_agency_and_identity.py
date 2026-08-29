@@ -4,8 +4,14 @@ A tool schema constrains syntax, not authority. The application must derive subj
 tenant, and roles from an authenticated session; enforce least privilege; reserve
 write idempotency; and bind human approval to the exact irreversible operation.
 
+Binding is not freshness. An approval tied to one subject, tenant, tool, and key
+cannot be aimed anywhere else, and can still be presented again at the same target,
+which is what an agent in a loop does by construction. So the approval also carries a
+server-issued challenge that is spent on use.
+
 Predict before running: if the model includes `tenant_id=competitor`, will trusted
 code overwrite it or reject the entire request? Rejection makes the attack observable.
+Then: the second delete below reuses an approval that just succeeded. Allowed?
 
 Run it:
 
@@ -61,12 +67,37 @@ def main() -> None:
         "delete_account", {"account_id": "A-9"}, idempotency_key="delete-A-9"
     )
     no_approval = broker.authorize(admin, delete)
-    approval = Approval("user:ada", "acme", "delete_account", "delete-A-9")
+
+    # The challenge is minted by trusted code, from the system CSPRNG, and the human
+    # approves against it. Nothing the model writes can produce one.
+    ticket = broker.issue_approval_challenge(admin, delete)
+    approval = Approval(
+        "user:ada", "acme", "delete_account", "delete-A-9", ticket.challenge
+    )
     approved = broker.authorize(admin, delete, approval=approval)
     print("\nBOUND APPROVAL")
     print(f"  without approval: {no_approval.allowed} ({no_approval.reason})")
     print(f"  exact approval: {approved.allowed}; args={approved.effective_arguments}")
-    print("\nTakeaway: model intent proposes an effect; authenticated policy grants it.")
+
+    print("\nFRESHNESS")
+    replayed = broker.authorize(admin, delete, approval=approval)
+    print(f"  same approval, second time: {replayed.allowed} ({replayed.reason})")
+    guessed = broker.authorize(
+        admin,
+        delete,
+        approval=Approval(
+            "user:ada", "acme", "delete_account", "delete-A-9", "user:ada|acme|delete-A-9"
+        ),
+    )
+    print(f"  challenge derived from visible fields: {guessed.allowed} ({guessed.reason})")
+    print(
+        "\n  Two tokens, two jobs. delete-A-9 is the idempotency key: the caller picks"
+        "\n  it and its job is that a repeat is recognised. The challenge is the nonce:"
+        "\n  only the server issues it and its job is that a repeat is refused. An"
+        "\n  idempotency key is not a nonce, and calling both 'the key' is the mistake."
+    )
+    print("\nTakeaway: model intent proposes an effect; authenticated policy grants it,")
+    print("once, for a bounded time, against a ticket the model could not have written.")
 
 
 if __name__ == "__main__":
