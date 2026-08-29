@@ -44,7 +44,8 @@ By the end, you will be able to:
 - keep restricted data out of context, output, logs, and incident evidence;
 - verify exact models, prompts, datasets, and dependencies before deployment;
 - quarantine named poisoning signals without deleting investigative evidence;
-- validate model output for JSON, SQL, and HTML sinks;
+- validate model output for JSON, SQL, and HTML sinks, and escape retrieved text before
+  it is concatenated into a prompt that has a grammar of its own;
 - authorize tools from authenticated identity with least privilege, bound approval,
   idempotency, timeouts, and output limits;
 - enforce tenant, ACL, provenance, citation, cache, egress, and runtime boundaries;
@@ -110,6 +111,7 @@ command, the invariant to inspect, and a pointer to what comes next.
 | 10 | Resource controls | Shared, atomic pre-call reservations | LLM10 |
 | 11 | Red-team gate | Attacks, utility, coverage, evaluator health | Verification |
 | 12 | Incident response | Contain before tested recovery | Operations |
+| 13 | Context assembly | Escaped passages, nonce-fenced region | LLM01, LLM08 |
 
 The `LLM01` to `LLM10` codes come from the
 [OWASP Top 10 for LLM and GenAI Applications 2025](https://genai.owasp.org/llm-top-10/), a
@@ -256,6 +258,20 @@ owner. Hash chaining detects changed metadata and not a deleted tail. The run sh
 truncated log verifying cleanly right up until you check it against an anchored head.
 Production still needs restricted, durable, append-only evidence storage.
 
+### 13. Context assembly
+
+```bash
+python examples/13_context_assembly.py
+```
+
+The naive prompt carries three citation keys and the retriever issued two. The forged one
+came from a support ticket and occupies the same position, in the same syntax, as a real
+one. Escaping defuses the heading, the key, the operator line, and the forged fence
+without deleting any of them, so the ticket's actual wording survives for an
+investigation. The region is then fenced with a per-request nonce the document could not
+have contained. A politely worded request comes through untouched, because nothing was
+forged: impersonation is closed here, persuasion is lesson 6's problem.
+
 ## Hands-on capstone
 
 Run the complete release review twice:
@@ -330,6 +346,7 @@ genai_security/                 executable security controls
   provenance.py                artifact manifests, digest and approval checks
   poisoning.py                 record and corpus quarantine findings
   sinks.py                     strict JSON, parameterized SQL, escaped HTML
+  context.py                   escaped passages and a nonce-fenced prompt region
   capabilities.py              identity, roles, approval, idempotency, limits
   vectors.py                   tenant/ACL/provenance prefilter and cache keys
   claims.py                    pinned structural evidence for factual claims
@@ -338,7 +355,7 @@ genai_security/                 executable security controls
   resources.py                 request-wide atomic reservations
   redteam.py                   adversarial evaluation and release policy
   incidents.py                 stateful response and tamper-evident audit metadata
-examples/                      twelve narrated, executable lessons
+examples/                      thirteen narrated, executable lessons
 hands_on/security_review.py    deterministic naive-vs-hardened capstone
 tests/                         offline security-invariant test suite
 check_setup.py                 environment and capstone readiness check
