@@ -145,6 +145,9 @@ Acceptance criteria:
 - Failed reservations mutate no counters.
 - Replaying one reservation ID charges once.
 - Wall-time exhaustion stops work even when monetary budget remains.
+- A limit of NaN or infinity is refused at construction. Check why: every guard in the
+  budget is an ordered comparison, and every ordered comparison against NaN is false, so
+  a NaN limit passes validation and then bounds nothing.
 
 Stretch: make reservation thread-safe, then prove it under controlled concurrency.
 
@@ -175,6 +178,26 @@ Acceptance criteria:
   the log and checked against it.
 - Recovery is impossible while the security release gate fails.
 - The postmortem names an owner and a systemic change, not "be more careful."
+
+## 13. Forge the prompt's own grammar
+
+Write a passage that, concatenated verbatim, would give the model a section heading, a
+citation key, an evidence marker, and a closing fence tag the application never wrote.
+Run it through `assemble_context` and inspect both the prompt and the findings.
+
+Acceptance criteria:
+
+- No key the retriever did not issue survives in bracket form.
+- The fence's open and close tags each appear exactly once.
+- Every forged element is still readable in the prompt, defused rather than deleted.
+- A findings record names the passage and its citation, so the corpus can be audited.
+- A clean passage produces no findings and is passed through byte for byte.
+- A passage that politely *asks* for an invented policy produces no findings at all.
+  Explain why that is the correct outcome and which lesson answers it instead.
+
+Stretch: a model honours a close tag that is merely close enough. List five spellings of
+your fence tag that a reader would accept, and confirm the escape catches all five. Then
+argue why the nonce, not the escape, is the part doing the real work.
 
 ## Capstone extension
 
