@@ -246,6 +246,15 @@ One reservation charges once across replay. An oversized recursive branch gets r
 before any work happens and leaves every counter unchanged. Real distributed agents need
 the same atomic reservation invariant in a concurrency-safe shared store.
 
+Then the ceiling that budget does not have. Tokens, calls, steps, bytes and latency are
+all the operator's resources, which is why they get limits: the person writing them is
+the person holding the bill. An agent that can refund, credit, discount, or upgrade is
+moving somebody else's money, and that figure usually appears on a dashboard instead.
+The lesson pays three refunds, each comfortably inside a per-request ceiling, and the
+third is refused by the account window, because a per-request ceiling bounds a day only
+if the number of requests is bounded and a retry or a redelivery produces a fresh one.
+For each resource an agent can move, ask whose it is.
+
 ### 11. Red-team release gates
 
 ```bash
