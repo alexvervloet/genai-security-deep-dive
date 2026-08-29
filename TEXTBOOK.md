@@ -253,6 +253,26 @@ argument schema, timeout, and maximum output. Require idempotency keys for write
 Irreversible operations should be rare, separately permissioned, and bound to a human
 approval containing subject, tenant, tool, object, and operation key.
 
+A role is a statement about capability and says nothing about aim, which is the gap
+that stays open when everything above is in place. Separate a third question from the
+first two. *Who is asking* is the principal, *on whose installation* is the tenant, and
+*about which person* is the request's scope. A support agent legitimately holds "read
+customer history"; which customer is an ordinary argument, and the model chose it after
+reading a ticket a stranger wrote. Tenancy does not help, because both people are
+customers of the same merchant, which is the ordinary case rather than an edge one. So
+a tool keyed by a person carries the record the request belongs to, read from the case
+rather than from the proposal, and answers for that record only. Tools addressed by an
+identifier the system minted do not need it, and scoping them anyway would make an
+invoice unreadable from the ticket about it.
+
+Refuse a pivot on what it names rather than rewriting it to the scoped subject. The
+correction returns exactly the data the caller asked for, so nothing looks wrong at the
+call site and nothing in the log says an attempt happened. This is the same argument as
+rejecting a model-supplied tenant instead of overwriting it, one level further in, and
+it matters more here because a read looks harmless: no approval is owed, no effect is
+recorded, and the data still ends up in a conversation with a reply tool on the other
+end of it.
+
 Binding is not freshness, and the distinction is easy to lose because both get called
 replay protection. An approval bound to one subject, tenant, tool, and object cannot be
 *aimed* somewhere else. It can still be presented again at the same target, and an
