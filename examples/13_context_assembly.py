@@ -18,7 +18,7 @@ Run it:
 
     python examples/13_context_assembly.py
 
-Next: run `python hands_on/security_review.py` to review the complete system.
+Next: lesson 14 keeps one subject's turns out of another subject's answer.
 """
 
 from genai_security.context import (
