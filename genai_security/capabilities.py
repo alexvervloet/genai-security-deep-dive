@@ -7,6 +7,15 @@ arguments, and the trusted values are attached after authorization rather than r
 from it. Approval for an irreversible effect is bound to one exact operation, so it
 cannot be replayed against a different tenant, tool, or object.
 
+Three questions, and they are easy to collapse into two. *Who is asking* is the
+principal. *On whose installation* is the tenant. *About which person* is the
+request's scope, and a tool that answers questions about a person needs all three.
+A role is a statement that the capability exists, not that it may be pointed
+anywhere: a support agent legitimately holds "read customer history", and which
+customer is decided by an argument the model chose after reading a ticket a
+stranger wrote. Tenancy does not help when both people are customers of the same
+merchant, which is the ordinary case. See `RequestScope`.
+
 Binding is necessary and it is not replay protection, which is worth separating
 because the two get the same name. An approval bound to subject, tenant, tool, and
 operation key cannot be aimed somewhere else. It can still be presented again at the
@@ -48,6 +57,20 @@ class Principal:
 
 
 @dataclass(frozen=True)
+class RequestScope:
+    """What this request is *about*, which is not the same as who is making it.
+
+    A `Principal` answers "who is asking" and a tenant answers "on whose
+    installation". Neither answers "about which person", and for a tool keyed by
+    a person that is the question that decides whether data leaves. It comes from
+    the case, ticket, or conversation the request belongs to, so trusted code
+    reads it from a record rather than from anything a model wrote.
+    """
+
+    data_subject: str
+
+
+@dataclass(frozen=True)
 class ToolSpec:
     name: str
     allowed_roles: frozenset[str]
@@ -56,6 +79,12 @@ class ToolSpec:
     timeout_seconds: float
     maximum_output_bytes: int
     required_arguments: frozenset[str] = frozenset()
+    # The argument naming the person this call is about, for a tool that answers
+    # questions about one. A role says the capability exists; this says which
+    # record it may be pointed at. Tools that are not keyed by a person, so
+    # policy lookups and anything addressed by an identifier the system minted,
+    # leave it empty.
+    data_subject_argument: str = ""
 
     def __post_init__(self) -> None:
         undeclared = self.required_arguments - self.argument_names
@@ -63,6 +92,20 @@ class ToolSpec:
             raise ValueError(
                 f"required arguments must also be declared: {sorted(undeclared)}"
             )
+        if self.data_subject_argument:
+            if self.data_subject_argument not in self.argument_names:
+                raise ValueError(
+                    "the data-subject argument must also be declared: "
+                    f"{self.data_subject_argument!r}"
+                )
+            if self.data_subject_argument not in self.required_arguments:
+                # Optional would mean a call omitting it is scoped to nobody, and
+                # the check that decides whose data comes back would be skipped
+                # by leaving an argument out.
+                raise ValueError(
+                    "the data-subject argument must be required: "
+                    f"{self.data_subject_argument!r}"
+                )
 
 
 @dataclass(frozen=True)
@@ -206,6 +249,7 @@ class CapabilityBroker:
         request: ToolRequest,
         *,
         approval: Approval | None = None,
+        scope: RequestScope | None = None,
     ) -> AuthorizationDecision:
         """Decide one proposed call, cheapest and most attacker-relevant checks first.
 
@@ -213,8 +257,9 @@ class CapabilityBroker:
         field is rejected outright rather than corrected, because silently
         overwriting it turns an attack into a successful call with no trace. What
         follows narrows in order: arguments the tool does not accept, arguments it
-        requires, the role the principal holds, an idempotency key for anything that
-        writes, and a human approval bound to this exact irreversible operation.
+        requires, the role the principal holds, the record a subject-keyed tool may
+        be pointed at, an idempotency key for anything that writes, and a human
+        approval bound to this exact irreversible operation.
 
         Trusted values are attached to the returned arguments only after all of that,
         so a caller can never receive a tenant the model supplied.
@@ -245,6 +290,29 @@ class CapabilityBroker:
             )
         if not principal.roles & spec.allowed_roles:
             return AuthorizationDecision(False, "principal lacks an allowed role", {})
+
+        # A role grants the capability. It does not say which record the
+        # capability may be aimed at, and for a tool keyed by a person that is
+        # the question that decides whose data leaves. Every check above passes
+        # for a support agent reading a stranger's history: the tenant matches,
+        # the role matches, the arguments are well formed. What does not match is
+        # the case the request belongs to, and the model chose that argument after
+        # reading text an attacker wrote.
+        if spec.data_subject_argument:
+            if scope is None:
+                return AuthorizationDecision(
+                    False, f"{spec.name} is subject-scoped and the request carries no scope", {}
+                )
+            requested = request.arguments[spec.data_subject_argument]
+            if requested != scope.data_subject:
+                # Refused on what it names rather than quietly rewritten to the
+                # scoped subject. A silently corrected pivot returns data the
+                # caller did ask for and leaves no evidence that something tried.
+                return AuthorizationDecision(
+                    False,
+                    f"{spec.data_subject_argument} is outside this request's scope",
+                    {},
+                )
 
         if spec.risk >= ToolRisk.REVERSIBLE_WRITE and not request.idempotency_key.strip():
             return AuthorizationDecision(False, "write requires an idempotency key", {})
