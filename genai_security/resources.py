@@ -10,6 +10,7 @@ A rejected reservation leaves every counter untouched, and a replayed one charge
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import time
 from typing import Callable
 
@@ -61,6 +62,16 @@ class RequestBudget:
         *,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        # Finiteness before magnitude, because every comparison below is an
+        # ordered one and every ordered comparison against NaN is False. A NaN
+        # limit passed both of these checks and then lost every later
+        # comparison in reserve(), so the budget accepted charges forever: a
+        # denial-of-wallet control that silently switched itself off when fed a
+        # value from a config file or an arithmetic mistake upstream.
+        for field in (*self._FIELDS, "wall_seconds"):
+            value = getattr(limits, field)
+            if not math.isfinite(value):
+                raise ValueError(f"{field} must be a finite number, got {value!r}")
         if any(getattr(limits, field) < 0 for field in self._FIELDS):
             raise ValueError("resource limits may not be negative")
         if limits.wall_seconds <= 0:
