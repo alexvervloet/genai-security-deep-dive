@@ -57,3 +57,31 @@
 - **Next time:** Use an HMAC with a pepper stored outside the log. Reserve the phrase
   "non-reversible" for constructions that are, and say what the cost is: rotating the
   pepper invalidates every existing fingerprint.
+
+## A grammar detector that knows one dialect reports the corpus clean
+
+- **Expected:** `_CITATION` in `context.py` would match citation keys, and the shape
+  `system:kind/identifier` was what "citation key" meant.
+- **Actual:** the pattern required a path segment, so `[doc:policy/7]` matched and
+  `[ticket:9812]` did not. A test using both spellings failed on the second. Had the
+  fixture used only the first, the pattern would have shipped defusing one dialect and
+  silently passing the other, while `assemble_context` reported no findings and the
+  corpus looked clean.
+- **Next time:** a detector for "text shaped like our grammar" is only as good as the
+  range of shapes in its fixtures, and its failure mode is silence rather than an error.
+  Write the fixtures from at least two real citation schemes before writing the pattern,
+  and treat "no findings" as a claim requiring a positive control rather than as good
+  news.
+
+## A control that switches itself off instead of failing
+
+- **Expected:** `RequestBudget` validated its limits, since it checks `< 0` and `<= 0`
+  before accepting them.
+- **Actual:** every guard in the class is an ordered comparison and every ordered
+  comparison against NaN is false, so a NaN limit passed validation and then lost every
+  comparison that would have rejected a charge. The budget accepted work forever and
+  reported success at each step. The denial-of-wallet module had a denial-of-wallet hole.
+- **Next time:** check finiteness before magnitude, and when auditing a guard ask what
+  the comparison returns for the degenerate value rather than only for the large one. The
+  dangerous failure here was not an exception, it was a control that reported normal
+  operation while enforcing nothing.
