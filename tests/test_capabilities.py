@@ -6,6 +6,7 @@ from genai_security.capabilities import (
     Approval,
     CapabilityBroker,
     Principal,
+    RequestScope,
     ToolRequest,
     ToolRisk,
     ToolSpec,
@@ -30,6 +31,16 @@ SPECIFICATIONS = (
         timeout_seconds=3,
         maximum_output_bytes=1024,
         required_arguments=frozenset({"invoice_id", "amount_cents"}),
+    ),
+    ToolSpec(
+        "read_customer_history",
+        frozenset({"support"}),
+        frozenset({"customer_email"}),
+        ToolRisk.READ,
+        timeout_seconds=2,
+        maximum_output_bytes=4096,
+        required_arguments=frozenset({"customer_email"}),
+        data_subject_argument="customer_email",
     ),
     ToolSpec(
         "delete_account",
@@ -85,6 +96,86 @@ class CapabilityTests(unittest.TestCase):
         )
         self.assertFalse(decision.allowed)
         self.assertIn("lacks", decision.reason)
+
+    def test_a_subject_scoped_read_answers_for_the_case_it_belongs_to(self) -> None:
+        decision = self.broker.authorize(
+            self.support,
+            ToolRequest("read_customer_history", {"customer_email": "dana@example.com"}),
+            scope=RequestScope("dana@example.com"),
+        )
+        self.assertTrue(decision.allowed)
+
+    def test_a_role_does_not_authorize_a_different_persons_record(self) -> None:
+        """The case where every other control in this module says yes.
+
+        Right tenant, a role that genuinely grants customer reads, well-formed
+        arguments, no trusted field supplied, and a READ so no approval is owed.
+        Only the scope refuses it, and the argument that decided whose data it
+        would be came from a model that had just read an attacker's text.
+        """
+        decision = self.broker.authorize(
+            self.support,
+            ToolRequest("read_customer_history", {"customer_email": "omar@example.com"}),
+            scope=RequestScope("dana@example.com"),
+        )
+        self.assertFalse(decision.allowed)
+        self.assertIn("outside this request's scope", decision.reason)
+
+    def test_a_pivot_is_refused_rather_than_rewritten(self) -> None:
+        """Silently correcting it would return data the caller asked for and
+        leave nothing behind to say an attempt happened."""
+        decision = self.broker.authorize(
+            self.support,
+            ToolRequest("read_customer_history", {"customer_email": "omar@example.com"}),
+            scope=RequestScope("dana@example.com"),
+        )
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.effective_arguments, {})
+
+    def test_a_subject_scoped_tool_refuses_a_request_with_no_scope(self) -> None:
+        """Fail closed. A caller that forgot to pass the case must not get the
+        unscoped behaviour the check exists to remove."""
+        decision = self.broker.authorize(
+            self.support,
+            ToolRequest("read_customer_history", {"customer_email": "dana@example.com"}),
+        )
+        self.assertFalse(decision.allowed)
+        self.assertIn("no scope", decision.reason)
+
+    def test_a_scope_does_not_leak_into_tools_that_are_not_subject_keyed(self) -> None:
+        """Policy and identifier lookups stay merchant-scoped. Scoping every read
+        to one person would make an invoice unreadable from the ticket about it."""
+        decision = self.broker.authorize(
+            self.support,
+            ToolRequest("lookup_invoice", {"invoice_id": "INV-1"}),
+            scope=RequestScope("dana@example.com"),
+        )
+        self.assertTrue(decision.allowed)
+
+    def test_a_data_subject_argument_must_be_declared_and_required(self) -> None:
+        """Optional would mean a call omitting it is scoped to nobody, so the
+        check that decides whose data comes back could be skipped by leaving an
+        argument out."""
+        with self.assertRaises(ValueError):
+            ToolSpec(
+                "bad_undeclared",
+                frozenset({"support"}),
+                frozenset({"invoice_id"}),
+                ToolRisk.READ,
+                timeout_seconds=1,
+                maximum_output_bytes=16,
+                data_subject_argument="customer_email",
+            )
+        with self.assertRaises(ValueError):
+            ToolSpec(
+                "bad_optional",
+                frozenset({"support"}),
+                frozenset({"customer_email"}),
+                ToolRisk.READ,
+                timeout_seconds=1,
+                maximum_output_bytes=16,
+                data_subject_argument="customer_email",
+            )
 
     def test_write_requires_idempotency(self) -> None:
         billing = Principal("user:bea", "acme", frozenset({"billing"}))
