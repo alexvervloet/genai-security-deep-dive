@@ -310,6 +310,15 @@ important invariants:
 2. failed reservations mutate no counters; and
 3. retries with the same operation key charge once.
 
+Validate the limits themselves before trusting them, and check finiteness before
+magnitude. Every guard in a budget is an ordered comparison, and every ordered
+comparison against NaN is false, so a NaN limit passes a `< 0` check, passes a `<= 0`
+check, and then loses every comparison that would have rejected a charge. The control
+does not fail; it switches itself off and keeps reporting success. A limit arriving as
+NaN or infinity is not exotic: it comes from a config file, a unit conversion, or a
+division that found a zero. This module shipped with exactly that hole until a reader
+went looking for it.
+
 Place limits at multiple scopes: request, user, tenant, tool, and provider account.
 Use circuit breakers and backpressure for shared dependencies. Return a bounded error
 instead of asking the model to repeatedly repair an exhausted operation.
@@ -408,6 +417,10 @@ Authorize the resolved destination at connection time.
 
 **"The Python wrapper is a sandbox."** It is a policy helper. Isolation belongs to the
 runtime and kernel boundary.
+
+**"The budget rejects anything over the limit."** Only if the limit is a number. NaN
+loses every ordered comparison, so it passes validation and then bounds nothing. Check
+finiteness first.
 
 **"Our attack suite has a 100% block rate."** Check benign utility, suite coverage, and
 harness errors before celebrating.
