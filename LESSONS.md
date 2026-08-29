@@ -85,3 +85,33 @@
   the comparison returns for the degenerate value rather than only for the large one. The
   dangerous failure here was not an exception, it was a control that reported normal
   operation while enforcing nothing.
+
+## "Cannot be replayed" was true and answered a different question
+
+- **Expected:** the approval control was finished. Its docstring said an approval
+  "cannot be replayed against a different tenant, tool, or object", an exercise was
+  called "Design an approval replay attack", and a test asserted the binding held.
+- **Actual:** all of that was accurate and none of it covered replay at the same
+  target. Fifty authorizations from one approval returned True. The docstring
+  sentence is carefully worded and every word is correct, which is why the clause it
+  does not contain went unnoticed. `RequestBudget` in this same repository burns a
+  reservation id exactly once and `incidents.py` dedups replayed operations, so the
+  weakest version of the idea was the one guarding irreversible effects.
+- **Next time:** read a prepositional phrase in a security claim as the boundary of
+  the claim, not as detail. "Cannot be replayed *against a different X*" is about
+  aiming, not freshness. When one module implements an idea more strongly than
+  another in the same codebase, treat it as a finding rather than a style difference.
+
+## An idempotency key looks like a nonce and is not one
+
+- **Expected:** requiring an idempotency key on writes was replay protection, and a
+  challenge would be a small addition to something already most of the way there.
+- **Actual:** they are unrelated controls sharing a shape. An idempotency key makes a
+  duplicate submission converge on one effect, a correctness property that a
+  predictable value serves perfectly well. A nonce makes a duplicate be refused, a
+  security property that a predictable value destroys. The broker accepted any
+  non-empty string and the model chose it.
+- **Next time:** when two controls share a vocabulary, tabulate them with a column for
+  who issues the value and a column for whether it may be predictable. Written as
+  prose they kept reading as one paragraph; written as a table the difference was
+  immediate, and the table went into the chapter for the same reason.
