@@ -453,6 +453,34 @@ Place limits at multiple scopes: request, user, tenant, tool, and provider accou
 Use circuit breakers and backpressure for shared dependencies. Return a bounded error
 instead of asking the model to repeatedly repair an exhausted operation.
 
+Now read that list of resources again and ask whose each one is. Tokens, calls, steps,
+bytes, latency, and cost are all yours. They get bounded early and thoroughly for a
+reason that is worth naming rather than admiring: the person writing the limits is the
+person who receives the bill. An agent permitted to refund, credit, discount, waive a
+fee, or upgrade a plan is moving somebody else's money, and in most systems that number
+exists only as a figure on a dashboard. Denial-of-wallet has a second form, and it
+empties the wrong wallet.
+
+The shape of the ceiling differs too, which is why copying the request budget does not
+work. A per-request limit bounds one request, and it bounds a day only if the number of
+requests is bounded, which nothing does: a retry, a redelivered queue message, or one
+customer opening four tickets each produce a fresh request that is individually well
+behaved. So the second scope is the account over a rolling window, and it is the one
+that actually caps exposure. Charge it before the payment for the same reason you
+reserve tokens before the call, since a ceiling verified afterwards is a report.
+
+Two things this is not. It is not an approval gate and does not replace one: approval
+asks a person about one payment, and this holds whatever the person decides, which
+matters precisely because the failure mode is a series of individually reasonable
+approvals on a busy afternoon. And it is not satisfied by a per-order or per-item
+sanity check, which answers whether one payment is proportionate to one object and says
+nothing about a run that touches four objects once each.
+
+The general rule generalises past money. For every resource an agent can move, ask who
+owns it. Reputation, a customer's inbox, a partner's rate limit, and a counterparty's
+support queue are all things an agent can spend on somebody else's behalf, and all of
+them tend to be measured rather than bounded.
+
 ## 20.16 Red-team tests are release tests
 
 An adversarial string collection becomes an engineering control when every probe has:
