@@ -18,7 +18,7 @@ Run it:
 
     python examples/12_incident_response.py
 
-Next: run `python hands_on/security_review.py` to review the complete system.
+Next: lesson 13 stops a retrieved passage from writing the prompt's own grammar.
 """
 
 from datetime import datetime, timezone
