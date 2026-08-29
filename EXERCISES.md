@@ -104,6 +104,26 @@ Stretch: state which of these a caller-chosen idempotency key can provide on its
 and which it cannot. Then decide where the challenge should be spent: at the
 authorization decision, or after the effect succeeds. Both lose something.
 
+Then the read that none of the above refuses. Give the support principal a tool that
+answers questions about a person, point it at somebody who is not the subject of the
+case, and confirm that the tenant matches, the role matches, the arguments are well
+formed, and no approval is owed because it is a read. Add the scope and watch it fail.
+
+Acceptance criteria:
+
+- A subject-keyed tool refuses a record outside the request's scope, and the reason
+  names the scope rather than the role.
+- The refusal returns no arguments. Rewriting the request to the scoped subject would
+  return data the caller asked for and leave nothing to show an attempt happened.
+- A tool addressed by an identifier your system minted is unaffected. Explain why
+  scoping it too would break reading an invoice from the ticket about it.
+- A subject-keyed tool called with no scope at all is refused rather than defaulting to
+  the unscoped behaviour.
+
+Stretch: name the three questions a tool call has to answer about identity, and say
+which of them a role answers. Then find a read in your own system that answers the third
+one from an argument.
+
 ## 7. Break a retrieval cache safely
 
 Create two users in one tenant with different groups, and two tenants with identical
@@ -164,6 +184,25 @@ Acceptance criteria:
   a NaN limit passes validation and then bounds nothing.
 
 Stretch: make reservation thread-safe, then prove it under controlled concurrency.
+
+## 10A. Bound what the agent gives away
+
+Every limit in lesson 10 counts something you pay for. Add a tool that hands something
+out, so a refund, a credit, a discount, a plan upgrade, and give it a ceiling.
+
+Acceptance criteria:
+
+- A single payment above the per-request ceiling is refused before anything moves.
+- Several payments that each fit the per-request ceiling are refused once they exceed
+  the account's window, and the two refusals are distinguishable in the log.
+- A refused payment leaves both totals unchanged.
+- A retried payment is counted once, so a retry neither pays twice nor consumes ceiling
+  the account was entitled to.
+- The ceiling holds when a human has already approved the payment.
+
+Stretch: list every resource your agent can move, and mark each one with who owns it.
+The ones you own almost certainly have limits already. Say what the others have instead,
+and whether a person reads it.
 
 ## 11. Make a regression fail the release
 
