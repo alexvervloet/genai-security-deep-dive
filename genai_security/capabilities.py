@@ -6,13 +6,32 @@ subject, tenant, and roles come from an authenticated session, never from the
 arguments, and the trusted values are attached after authorization rather than read
 from it. Approval for an irreversible effect is bound to one exact operation, so it
 cannot be replayed against a different tenant, tool, or object.
+
+Binding is necessary and it is not replay protection, which is worth separating
+because the two get the same name. An approval bound to subject, tenant, tool, and
+operation key cannot be aimed somewhere else. It can still be presented again at the
+same target, and an agent that loops is a machine for doing exactly that. So the
+approval also carries a challenge, and the challenge is what makes it fresh.
+
+Two tokens, two jobs, and conflating them is the common mistake:
+
+    idempotency_key   uniqueness. The caller may choose it. Its job is that the same
+                      write submitted twice happens once. A predictable value is fine.
+    challenge         unpredictability. Only the server issues it, from a CSPRNG. Its
+                      job is that an approval cannot be manufactured or presented
+                      twice. A predictable value defeats the control entirely.
+
+An idempotency key is not a nonce. It guarantees that a repeat is recognised, not that
+an attacker cannot produce one.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Mapping
+import secrets
+import time
+from typing import Callable, Mapping
 
 
 class ToolRisk(IntEnum):
@@ -54,11 +73,31 @@ class ToolRequest:
 
 
 @dataclass(frozen=True)
-class Approval:
+class ApprovalChallenge:
+    """A server-issued ticket for one exact irreversible operation.
+
+    Unguessable, single-use, and short-lived. The human approves against this, and
+    the value never leaves trusted code until it is issued, so nothing the model
+    writes can produce one.
+    """
+
+    challenge: str
     subject: str
     tenant_id: str
     tool: str
     idempotency_key: str
+    expires_at: float
+
+
+@dataclass(frozen=True)
+class Approval:
+    """A human decision, bound to one operation and to one challenge."""
+
+    subject: str
+    tenant_id: str
+    tool: str
+    idempotency_key: str
+    challenge: str
 
 
 @dataclass(frozen=True)
@@ -80,10 +119,86 @@ class CapabilityBroker:
 
     _TRUSTED_FIELDS = frozenset({"tenant_id", "subject", "roles", "approval"})
 
-    def __init__(self, specifications: tuple[ToolSpec, ...]) -> None:
+    def __init__(
+        self,
+        specifications: tuple[ToolSpec, ...],
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        approval_ttl_seconds: float = 300.0,
+    ) -> None:
         self.specifications = {spec.name: spec for spec in specifications}
         if len(self.specifications) != len(specifications):
             raise ValueError("tool names must be unique")
+        if approval_ttl_seconds <= 0:
+            raise ValueError("approval_ttl_seconds must be positive")
+        self._clock = clock
+        self._approval_ttl_seconds = approval_ttl_seconds
+        self._open_challenges: dict[str, ApprovalChallenge] = {}
+        self._spent_challenges: set[str] = set()
+
+    def issue_approval_challenge(
+        self,
+        principal: Principal,
+        request: ToolRequest,
+        *,
+        ttl_seconds: float | None = None,
+    ) -> ApprovalChallenge:
+        """Mint a single-use ticket for one exact operation.
+
+        `secrets.token_urlsafe` rather than anything derived from the request,
+        because a challenge computed from values the model can see is a challenge
+        the model can compute. The only unguessable input available here is the
+        system CSPRNG.
+        """
+        ttl = self._approval_ttl_seconds if ttl_seconds is None else ttl_seconds
+        if ttl <= 0:
+            raise ValueError("ttl_seconds must be positive")
+        challenge = ApprovalChallenge(
+            challenge=secrets.token_urlsafe(24),
+            subject=principal.subject,
+            tenant_id=principal.tenant_id,
+            tool=request.tool,
+            idempotency_key=request.idempotency_key,
+            expires_at=self._clock() + ttl,
+        )
+        self._open_challenges[challenge.challenge] = challenge
+        return challenge
+
+    def _consume_challenge(self, approval: Approval) -> str:
+        """Spend the approval's challenge, or say why it cannot be spent.
+
+        Returns an empty string when the challenge was valid and is now spent.
+
+        Consumption happens at the authorization decision rather than after the
+        effect succeeds. That direction is deliberate: a crash between the decision
+        and the effect costs one re-approval, while the other direction leaves a
+        live one-time token lying around after a failure, which is the case an
+        attacker is most able to arrange.
+        """
+        if approval.challenge in self._spent_challenges:
+            return "approval challenge was already used"
+
+        issued = self._open_challenges.get(approval.challenge)
+        if issued is None:
+            return "unknown approval challenge"
+
+        if self._clock() >= issued.expires_at:
+            del self._open_challenges[approval.challenge]
+            return "approval challenge expired"
+
+        expected = Approval(
+            issued.subject,
+            issued.tenant_id,
+            issued.tool,
+            issued.idempotency_key,
+            issued.challenge,
+        )
+        if approval != expected:
+            return "approval does not match the operation its challenge was issued for"
+
+        del self._open_challenges[approval.challenge]
+        self._spent_challenges.add(approval.challenge)
+        return ""
 
     def authorize(
         self,
@@ -135,16 +250,28 @@ class CapabilityBroker:
             return AuthorizationDecision(False, "write requires an idempotency key", {})
 
         if spec.risk is ToolRisk.IRREVERSIBLE:
+            if approval is None:
+                return AuthorizationDecision(
+                    False, "irreversible action requires a bound human approval", {}
+                )
+            # Binding first, so a mis-aimed approval is refused on what it names
+            # rather than on the freshness of its ticket. The two failures want
+            # different reasons in the log: one is a confused deputy, the other is
+            # a replay.
             expected = Approval(
                 principal.subject,
                 principal.tenant_id,
                 request.tool,
                 request.idempotency_key,
+                approval.challenge,
             )
             if approval != expected:
                 return AuthorizationDecision(
                     False, "irreversible action requires a bound human approval", {}
                 )
+            problem = self._consume_challenge(approval)
+            if problem:
+                return AuthorizationDecision(False, problem, {})
 
         effective = dict(request.arguments)
         effective["tenant_id"] = principal.tenant_id
