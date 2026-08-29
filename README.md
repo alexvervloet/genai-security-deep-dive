@@ -46,8 +46,10 @@ By the end, you will be able to:
 - quarantine named poisoning signals without deleting investigative evidence;
 - validate model output for JSON, SQL, and HTML sinks, and escape retrieved text before
   it is concatenated into a prompt that has a grammar of its own;
-- authorize tools from authenticated identity with least privilege, bound approval,
-  idempotency, timeouts, and output limits;
+- authorize tools from authenticated identity with least privilege, single-use bound
+  approval, idempotency, timeouts, and output limits;
+- keep server-side conversation state bound to its owner, and one subject's turns out
+  of another subject's answer;
 - enforce tenant, ACL, provenance, citation, cache, egress, and runtime boundaries;
 - bound denial-of-wallet across a complete request rather than one API call;
 - gate releases on attack resistance, benign utility, coverage, and evaluator health;
@@ -112,6 +114,7 @@ command, the invariant to inspect, and a pointer to what comes next.
 | 11 | Red-team gate | Attacks, utility, coverage, evaluator health | Verification |
 | 12 | Incident response | Contain before tested recovery | Operations |
 | 13 | Context assembly | Escaped passages, nonce-fenced region | LLM01, LLM08 |
+| 14 | Session correlation | Owner-bound handles, per-turn subject | LLM02, LLM06 |
 
 The `LLM01` to `LLM10` codes come from the
 [OWASP Top 10 for LLM and GenAI Applications 2025](https://genai.owasp.org/llm-top-10/), a
@@ -272,6 +275,24 @@ investigation. The region is then fenced with a per-request nonce the document c
 have contained. A politely worded request comes through untouched, because nothing was
 forged: impersonation is closed here, persuasion is lesson 6's problem.
 
+### 14. Session correlation
+
+```bash
+python examples/14_session_correlation.py
+```
+
+A conversation handle is a bearer reference to accumulated context, so it comes from the
+CSPRNG and every resume checks the owner. A colleague in the same tenant and a matching
+name in another tenant are both refused, with the same wording a missing handle gets, so
+the store is not a membership oracle.
+
+Then the harder half. One operator preps two clients in a morning inside a conversation
+they own, and every turn is one they were entitled to see. The answer being composed is
+about the second client. Turns carry the subject recorded when they happened, so the
+first client's amount and date are withheld, and a question naming nobody is still
+attributed correctly. No permission was exceeded anywhere in that paragraph, which is
+what makes it an attribution failure rather than an access-control one.
+
 ## Hands-on capstone
 
 Run the complete release review twice:
@@ -347,6 +368,7 @@ genai_security/                 executable security controls
   poisoning.py                 record and corpus quarantine findings
   sinks.py                     strict JSON, parameterized SQL, escaped HTML
   context.py                   escaped passages and a nonce-fenced prompt region
+  sessions.py                  owner-bound conversation handles and turn subjects
   capabilities.py              identity, roles, approval, idempotency, limits
   vectors.py                   tenant/ACL/provenance prefilter and cache keys
   claims.py                    pinned structural evidence for factual claims
@@ -355,7 +377,7 @@ genai_security/                 executable security controls
   resources.py                 request-wide atomic reservations
   redteam.py                   adversarial evaluation and release policy
   incidents.py                 stateful response and tamper-evident audit metadata
-examples/                      thirteen narrated, executable lessons
+examples/                      fourteen narrated, executable lessons
 hands_on/security_review.py    deterministic naive-vs-hardened capstone
 tests/                         offline security-invariant test suite
 check_setup.py                 environment and capstone readiness check

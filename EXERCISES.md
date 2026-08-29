@@ -213,6 +213,28 @@ Stretch: a model honours a close tag that is merely close enough. List five spel
 your fence tag that a reader would accept, and confirm the escape catches all five. Then
 argue why the nonce, not the escape, is the part doing the real work.
 
+## 14. Leak a subject across one authorized conversation
+
+Open a conversation for one operator, record turns about two different subjects, then
+compose an answer about the second. Every access-control check must pass throughout:
+the operator owns the handle and was entitled to every turn in it.
+
+Acceptance criteria:
+
+- A colleague in the same tenant cannot resume the handle, and neither can the same
+  subject name in a different tenant.
+- A refused resume and a nonexistent handle return the same wording. Say what an
+  attacker learns if they differ.
+- Handles are unguessable and expire against an injected clock.
+- Composing for one subject withholds the other's turns, and the withheld turns are
+  returned rather than silently dropped. Explain which incident each half answers.
+- A turn reading "what about the September obligation?" is attributed correctly.
+  Explain why no amount of reading the text achieves that.
+
+Stretch: name the point at which this stops being an access-control problem. Then
+decide what should happen when an operator legitimately needs both subjects at once,
+and what the answer must say about it.
+
 ## Capstone extension
 
 Add one system-specific risk that is absent from every top-ten list. Wire it through:
