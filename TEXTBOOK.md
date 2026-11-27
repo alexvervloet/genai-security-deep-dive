@@ -37,21 +37,27 @@ the component that owns it.
 
 ## 20.2 A taxonomy is a checklist, not a threat model
 
-The [OWASP Top 10 for LLM and GenAI Applications 2025](https://genai.owasp.org/llm-top-10/)
+The [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)
 is a strong review baseline:
 
 | ID | Risk | Boundary emphasized in this course |
 |---|---|---|
 | LLM01 | Prompt Injection | Model output can't grant authority |
 | LLM02 | Sensitive Information Disclosure | Minimize context; inspect every egress path |
-| LLM03 | Supply Chain | Pin source, version, bytes, builder, and approval |
-| LLM04 | Data and Model Poisoning | Gate records and corpus-level distributions |
-| LLM05 | Improper Output Handling | Parse and encode for the exact downstream sink |
-| LLM06 | Excessive Agency | Least privilege, bound approval, idempotency, limits |
-| LLM07 | System Prompt Leakage | Put no secret or security boundary in a prompt |
-| LLM08 | Vector and Embedding Weaknesses | Tenant/ACL/provenance filters before ranking |
-| LLM09 | Misinformation | Pinned evidence, uncertainty, evals, human review |
-| LLM10 | Unbounded Consumption | Shared request budgets and pre-call reservation |
+| LLM03 | Excessive Agency | Least privilege, bound approval, idempotency, limits |
+| LLM04 | Supply Chain | Pin source, version, bytes, builder, and approval |
+| LLM05 | Data and Model Poisoning | Gate records and corpus-level distributions |
+| LLM06 | Unbounded Consumption | Shared request budgets and pre-call reservation |
+| LLM07 | Misinformation | Pinned evidence, uncertainty, evals, human review |
+| LLM08 | Hidden Context Exposure | Put no secret or security boundary in the context |
+| LLM09 | Vector and Embedding Weaknesses | Tenant/ACL/provenance filters before ranking |
+| LLM10 | Improper Output Handling | Parse and encode for the exact downstream sink |
+
+The 2026 edition renumbered most of the 2025 list, so compare old reports by name, not
+number. One entry also changed scope. 2025's System Prompt Leakage became Hidden Context
+Exposure. OWASP's text counts everything the application puts in the context window that
+the user isn't meant to see: the system prompt and developer instructions, but also
+retrieved policy text and the schemas of the tools the model can call.
 
 The list can't know that your highest-impact asset is a signing key, that an internal
 index contains acquisition documents, or that a refund tool has a weak rollback path.
@@ -116,9 +122,10 @@ unguessable: email addresses, customer identifiers, order numbers, and short cod
 come from spaces an attacker can simply enumerate and hash. Use an HMAC with a pepper
 held outside the log, and treat rotating that pepper as the price of the property.
 
-System prompt leakage belongs here too. Treat a prompt as recoverable behavior, not a
-vault. If revealing a prompt exposes a credential or bypasses authorization, the
-credential or authorization check is in the wrong layer.
+Hidden context exposure belongs here too. Treat the system prompt, retrieved policy
+text, and tool schemas as recoverable, not a vault. If revealing any of them exposes a
+credential or bypasses authorization, the credential or authorization check is in the
+wrong layer.
 
 ## 20.5 Supply-chain integrity includes behavior artifacts
 
@@ -299,7 +306,7 @@ succeeds. A crash between decision and effect then costs one re-approval, while 
 other ordering leaves a live single-use token after a failure, which is the state an
 attacker is most able to arrange.
 
-The [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/)
+The [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications/)
 extends the system view to goal hijacking, tool misuse, identity and privilege abuse,
 agent communication, memory, cascading failures, and rogue agents. These are reasons
 to shrink authority and blast radius, not reasons to ask the model to be more careful.

@@ -39,7 +39,7 @@ compromised.
 By the end, you'll be able to:
 
 - turn assets, trust boundaries, entry points, and consequences into a threat model;
-- cover everything in the OWASP LLM Top 10 2025 without mistaking a list for your system's
+- cover everything in the OWASP LLM Top 10 2026 without mistaking a list for your system's
   threat model;
 - keep restricted data out of context, output, logs, and incident evidence;
 - verify exact models, prompts, datasets, and dependencies before deployment;
@@ -102,30 +102,65 @@ command, the invariant to inspect, and a pointer to what comes next.
 | # | Lesson | Core boundary | Primary risk |
 |---|---|---|---|
 | 1 | Threat modelling | Assets, owners, flows, entry points | All |
-| 2 | Sensitive data | Context minimization and output inspection | LLM02, LLM07 |
-| 3 | Supply chain | Immutable versions, digests, approval | LLM03 |
-| 4 | Poisoning | Record and population gates | LLM04 |
-| 5 | Output handling | Exact schemas and sink encoding | LLM05 |
-| 6 | Agency and identity | Trusted principal and bound approval | LLM01, LLM06 |
-| 7 | Vector isolation | Prefilter, cache scope, pinned evidence | LLM08, LLM09 |
+| 2 | Sensitive data | Context minimization and output inspection | LLM02, LLM08 |
+| 3 | Supply chain | Immutable versions, digests, approval | LLM04 |
+| 4 | Poisoning | Record and population gates | LLM05 |
+| 5 | Output handling | Exact schemas and sink encoding | LLM10 |
+| 6 | Agency and identity | Trusted principal and bound approval | LLM01, LLM03 |
+| 7 | Vector isolation | Prefilter, cache scope, pinned evidence | LLM07, LLM09 |
 | 8 | Egress and SSRF | Scheme/host/port/address/redirect policy | CWE-918 |
 | 9 | Sandboxing | Contract for a real isolated runner | Code execution |
-| 10 | Resource controls | Shared, atomic pre-call reservations | LLM10 |
+| 10 | Resource controls | Shared, atomic pre-call reservations | LLM06 |
 | 11 | Red-team gate | Attacks, utility, coverage, evaluator health | Verification |
 | 12 | Incident response | Contain before tested recovery | Operations |
-| 13 | Context assembly | Escaped passages, nonce-fenced region | LLM01, LLM08 |
-| 14 | Session correlation | Owner-bound handles, per-turn subject | LLM02, LLM06 |
-| 15 | Audit records | Keyed record at the boundary, not in the sandbox | LLM06, repudiation |
+| 13 | Context assembly | Escaped passages, nonce-fenced region | LLM01, LLM09 |
+| 14 | Session correlation | Owner-bound handles, per-turn subject | LLM02, LLM03 |
+| 15 | Audit records | Keyed record at the boundary, not in the sandbox | LLM03, repudiation |
 
 The `LLM01` to `LLM10` codes come from the
-[OWASP Top 10 for LLM and GenAI Applications 2025](https://genai.owasp.org/llm-top-10/), a
+[OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/), a
 shared vocabulary for naming these failures in a review. Section 20.2 of the textbook lists
 all ten against the boundary each one needs, and explains why a numbered list is a
 checklist rather than a threat model.
 
+The 2026 list renumbered most entries, so an `LLM05` in a 2025 report is not an `LLM05`
+here. Match on the risk name when you compare reports. `LLM08` Hidden Context Exposure
+replaces 2025's System Prompt Leakage and is broader: it also covers retrieved policy
+text and tool schemas the user isn't meant to see. Lesson 2 tests only the prompt part.
+Several lessons also touch the
+separate agentic list; see [Agentic Top 10 coverage](#agentic-top-10-coverage).
+
 Read [TEXTBOOK.md](TEXTBOOK.md) alongside the labs for the full Chapter 20 lecture. Use
 [EXERCISES.md](EXERCISES.md) to extend every invariant rather than only watching the
 demonstration.
+
+### Agentic Top 10 coverage
+
+OWASP also publishes the
+[Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications/) (version 2026,
+released December 2025). Its `ASI` codes describe what goes wrong when a model plans,
+calls tools, keeps memory, and talks to other agents. This course has one agent with
+tools and no multi-agent system, so it covers some entries and not others.
+
+| ASI | Risk | Lessons | How far the course goes |
+|---|---|---|---|
+| ASI01 | Agent Goal Hijack | 6, 13 | Partial. Limits what a hijacked model can do and closes forged context structure. It doesn't detect a changed goal or a drifting multi-step plan. |
+| ASI02 | Tool Misuse and Exploitation | 6, 10 | Least privilege, bound approval, the subject pivot, and spend ceilings for one agent's tools. |
+| ASI03 | Identity and Privilege Abuse | 6, 14 | Partial. Identity comes from the trusted session and handles are bound to their owner. No delegation chains or separate agent identities. |
+| ASI04 | Agentic Supply Chain Vulnerabilities | 3 | Partial. Pins static artifacts: model, prompt, dataset. No tools or MCP servers loaded at runtime. |
+| ASI05 | Unexpected Code Execution (RCE) | 5, 9 | Partial. Sink parsing plus the contract a real sandbox must meet. Nothing here enforces isolation. |
+| ASI06 | Memory & Context Poisoning | 4, 7 | Partial. Gates records at ingestion and filters retrieval by provenance. No long-term agent memory. |
+| ASI10 | Rogue Agents | 12, 15 | Partial. A keyed audit record the agent can't rewrite, and a containment runbook. No behavioral monitoring or kill switch. |
+
+Not covered:
+
+- **ASI07 Insecure Inter-Agent Communication.** There is only one agent, so no messages
+  between agents to authenticate.
+- **ASI08 Cascading Failures.** Lesson 10 rejects an oversized recursive branch, but
+  nothing models one fault spreading across agents, sessions, or workflows.
+- **ASI09 Human-Agent Trust Exploitation.** Lesson 6 stops an approval being reused for a
+  different action. It does nothing about a person being persuaded to approve the wrong
+  one.
 
 ### 1. Threat modelling
 
@@ -354,7 +389,7 @@ GENAI SECURITY RELEASE REVIEW
 ```
 
 The command attacks the same allow-all and hardened boundary across benign utility, all ten
-OWASP 2025 categories, SSRF, and generated-code isolation. It exits nonzero unless the
+OWASP 2026 categories, SSRF, and generated-code isolation. It exits nonzero unless the
 naive implementation fails and the hardened implementation passes. It writes a
 deterministic `security-report.json`, which Git ignores so release systems can archive it
 separately.
@@ -447,10 +482,10 @@ Keep the invariants from this repository and replace the adapters.
 ## Standards baseline
 
 This August 2026 course uses dated primary baselines so future readers can spot the
-drift.
+drift. It moved from the 2025 to the 2026 OWASP LLM list in November 2026.
 
-- [OWASP Top 10 for LLM and GenAI Applications 2025](https://genai.owasp.org/llm-top-10/)
-- [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/)
+- [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)
+- [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications/)
 - [NIST SP 800-218A: Secure Software Development Practices for Generative AI](https://csrc.nist.gov/pubs/sp/800/218/a/final)
 - [NIST AI Risk Management Framework and Generative AI Profile](https://www.nist.gov/itl/ai-risk-management-framework)
 - [SLSA provenance v1.2](https://slsa.dev/spec/v1.2/provenance)
