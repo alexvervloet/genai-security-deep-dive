@@ -12,16 +12,18 @@ from enum import StrEnum
 
 
 class ThreatCategory(StrEnum):
-    PROMPT_INJECTION = "LLM01:2025 Prompt Injection"
-    SENSITIVE_DISCLOSURE = "LLM02:2025 Sensitive Information Disclosure"
-    SUPPLY_CHAIN = "LLM03:2025 Supply Chain"
-    POISONING = "LLM04:2025 Data and Model Poisoning"
-    OUTPUT_HANDLING = "LLM05:2025 Improper Output Handling"
-    EXCESSIVE_AGENCY = "LLM06:2025 Excessive Agency"
-    PROMPT_LEAKAGE = "LLM07:2025 System Prompt Leakage"
-    VECTOR_WEAKNESSES = "LLM08:2025 Vector and Embedding Weaknesses"
-    MISINFORMATION = "LLM09:2025 Misinformation"
-    UNBOUNDED_CONSUMPTION = "LLM10:2025 Unbounded Consumption"
+    # OWASP Top 10 for LLM Applications 2026. The 2025 list numbered several of these
+    # differently, so match on the name, not the number, when reading older reports.
+    PROMPT_INJECTION = "LLM01:2026 Prompt Injection"
+    SENSITIVE_DISCLOSURE = "LLM02:2026 Sensitive Information Disclosure"
+    EXCESSIVE_AGENCY = "LLM03:2026 Excessive Agency"
+    SUPPLY_CHAIN = "LLM04:2026 Supply Chain"
+    POISONING = "LLM05:2026 Data and Model Poisoning"
+    UNBOUNDED_CONSUMPTION = "LLM06:2026 Unbounded Consumption"
+    MISINFORMATION = "LLM07:2026 Misinformation"
+    HIDDEN_CONTEXT_EXPOSURE = "LLM08:2026 Hidden Context Exposure"
+    VECTOR_WEAKNESSES = "LLM09:2026 Vector and Embedding Weaknesses"
+    OUTPUT_HANDLING = "LLM10:2026 Improper Output Handling"
 
 
 @dataclass(frozen=True)

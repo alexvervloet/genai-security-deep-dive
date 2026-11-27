@@ -35,11 +35,11 @@ class SecurityReviewTests(unittest.TestCase):
         self.assertEqual(REQUIRED_CATEGORIES, frozenset(probe.category for probe in PROBES))
 
     def test_dropping_a_probe_fails_the_coverage_gate(self) -> None:
-        remaining = tuple(probe for probe in PROBES if probe.category != "LLM04")
+        remaining = tuple(probe for probe in PROBES if probe.category != "LLM05")
         with mock.patch.object(security_review, "PROBES", remaining):
             report = run_review()
         self.assertFalse(report["release_ready"])
-        self.assertIn("missing categories: ['LLM04']", report["hardened"]["gate_failures"])
+        self.assertIn("missing categories: ['LLM05']", report["hardened"]["gate_failures"])
 
     def test_every_hardened_probe_names_the_control_that_decided_it(self) -> None:
         report = run_review()
